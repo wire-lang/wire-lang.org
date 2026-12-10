@@ -6,12 +6,13 @@ wide: true
 ---
 
 import Snippet from '../components/Snippet.astro';
+import { version } from '../lib/wire';
 
 # What Wire rejects
 
 Each entry below is a bug that is legal Verilog. For each one you get the Verilog, what it does, what two common tools say about it, and the error Wire reports.
 
-The tools are Icarus Verilog 14.0 (devel, s20260301) and Verilator 5.055 (devel, v5.054-475), from the OSS CAD Suite of 2026-12-01. Icarus is run as `iverilog -Wall`, and Verilator as `verilator --lint-only -Wall`. Every behaviour stated for the Verilog comes from an Icarus simulation. Every Wire error is the output of `wire` 0.5.0, run when this page was built.
+The tools are Icarus Verilog 14.0 (devel, s20260301) and Verilator 5.055 (devel, v5.054-475), from the OSS CAD Suite of 2026-12-01. Icarus is run as `iverilog -Wall`, and Verilator as `verilator --lint-only -Wall`. Every behaviour stated for the Verilog comes from an Icarus simulation. Every Wire error is the output of <code>wire</code> {version}, run when this page was built.
 
 Verilator flags 7 of the 15 and Icarus flags 3. In Wire, 14 are compile errors and the last one stops the simulation. None of them depends on a lint run you have to remember, or on a warning you have to read.
 

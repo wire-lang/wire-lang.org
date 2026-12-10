@@ -70,7 +70,7 @@ nextpnr-ice40 --up5k --package sg48 --json beacon.json --pcf-allow-unconstrained
 icepack beacon.asc beacon.bin
 ```
 
-These commands were checked with Wire 0.5.0, Yosys 0.71 and nextpnr 0.11. For a real board, replace `--pcf-allow-unconstrained` with `--pcf` and your pin file.
+These commands were checked with Wire 0.6.0, Yosys 0.71 and nextpnr 0.11. For a real board, replace `--pcf-allow-unconstrained` with `--pcf` and your pin file.
 
 - A `mem` with a synchronous read becomes block RAM in Yosys: an `SB_RAM40_4K` on iCE40 and a `DP16KD` on ECP5. `Fifo` from the standard library keeps its words in one.
 - In a domain with `init: defined`, the default, registers start at their reset value, and the Verilog says so with an `initial` line, as above. That suits FPGAs. For an ASIC, declare the domain with `init: unknown`, and no `initial` is emitted.

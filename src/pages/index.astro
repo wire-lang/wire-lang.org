@@ -20,7 +20,7 @@ const rejects = [
 ];
 
 const tools = [
-	{ command: 'check', text: 'Type, width, domain and driver checks. Each error names the line, the column and the other places involved.' },
+	{ command: 'check', text: 'Every error in one run, each with the line, the column and the other places involved.' },
 	{ command: 'sim', text: 'Cycle-based simulation of the netlist. Inputs from the command line, traces as VCD.' },
 	{ command: 'test', text: 'Runs the `#[test]` modules. With `--verilator`, runs them again on the emitted Verilog.' },
 	{ command: 'formal', text: 'Bounded model checking of your `assert` and `assume`, with Pono. A failure prints the trace.' },
