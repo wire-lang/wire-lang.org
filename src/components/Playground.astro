@@ -411,32 +411,7 @@ const actions = [
 		}
 	}
 
-	/* Token colours, for the source, the output and the Verilog. */
-	.ide :global(.t-comment) {
-		color: var(--syn-comment);
-	}
-	.ide :global(.t-keyword) {
-		color: var(--syn-keyword);
-	}
-	.ide :global(.t-type) {
-		color: var(--syn-type);
-	}
-	.ide :global(.t-number) {
-		color: var(--syn-number);
-	}
-	.ide :global(.t-string),
-	.ide :global(.t-ok) {
-		color: var(--syn-string);
-	}
-	.ide :global(.t-fn) {
-		color: var(--syn-fn);
-	}
-	.ide :global(.t-attribute) {
-		color: var(--syn-attribute);
-	}
-	.ide :global(.t-domain) {
-		color: var(--syn-domain);
-	}
+	/* Errors in the output. */
 	.ide :global(.t-error) {
 		color: var(--accent);
 		font-weight: 600;

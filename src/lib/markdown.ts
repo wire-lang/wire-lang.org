@@ -1,18 +1,20 @@
 // The little Markdown that doc comments and the changelog use: paragraphs,
 // lists, `code`, [links](url) and **bold**.
 
+import { inlineHtml } from './inline-code';
+
 function escapeHtml(text: string): string {
 	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /** Renders one line's inline Markdown as HTML. */
 export function inline(text: string): string {
-	return escapeHtml(text)
+	return text
 		.split(/(`[^`]*`)/)
 		.map((part) =>
 			part.startsWith('`') && part.endsWith('`') && part.length > 1
-				? `<code>${part.slice(1, -1)}</code>`
-				: part
+				? `<code>${inlineHtml(part.slice(1, -1))}</code>`
+				: escapeHtml(part)
 						.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
 						.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>'),
 		)

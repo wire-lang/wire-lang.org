@@ -1,6 +1,7 @@
 ---
 import { Code } from '@astrojs/starlight/components';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import InlineCode from '../../../../components/Code.astro';
 import { blocks } from '../../../../lib/markdown';
 import { preludeNames, stdModules } from '../../../../lib/reference';
 import { version } from '../../../../lib/wire';
@@ -22,7 +23,7 @@ const headings = module.items.map((item) => ({ depth: 2, slug: item.name, text: 
 	<p>
 		The public items of <code>{module.path}</code> in Wire {version}, with their doc comments.{' '}
 		<a href={source}>Source</a>.
-		{module.path === 'std' && <span>Items marked <em>prelude</em> are visible in every file without a <code>use</code>.</span>}
+		{module.path === 'std' && <span>Items marked <em>prelude</em> are visible in every file without a <InlineCode>use</InlineCode>.</span>}
 	</p>
 	{
 		module.items.map((item) => (

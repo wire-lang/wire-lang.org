@@ -1,22 +1,36 @@
 // Highlighting for the playground: Wire source, the Verilog `wire verilog`
 // prints, and the diagnostics and results of the other commands. Each
-// function returns HTML whose spans carry the classes play.css colours.
+// function returns HTML whose spans have the classes tokens.css colours.
 
 function escapeHtml(text: string): string {
 	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** Runs `pattern`'s named groups over `code`, wrapping each match in a span of the group's class. */
-function tokens(code: string, pattern: RegExp): string {
-	let html = '';
+/** A run of text, and the token class it is coloured as. */
+export interface Segment {
+	text: string;
+	kind?: string;
+}
+
+/** Splits `code` into the matches of `pattern`'s named groups and the text between them. */
+function segments(code: string, pattern: RegExp): Segment[] {
+	const out: Segment[] = [];
 	let last = 0;
 	for (const match of code.matchAll(pattern)) {
 		const kind = Object.entries(match.groups ?? {}).find(([, text]) => text !== undefined)?.[0];
-		html += escapeHtml(code.slice(last, match.index));
-		html += kind ? `<span class="t-${kind}">${escapeHtml(match[0])}</span>` : escapeHtml(match[0]);
+		if (match.index > last) out.push({ text: code.slice(last, match.index) });
+		out.push({ text: match[0], kind: kind === 'number2' ? 'number' : kind });
 		last = match.index + match[0].length;
 	}
-	return html + escapeHtml(code.slice(last));
+	if (last < code.length) out.push({ text: code.slice(last) });
+	return out;
+}
+
+/** Renders segments as HTML, each coloured one in a span of class `t-<kind>`. */
+export function toHtml(parts: Segment[]): string {
+	return parts
+		.map(({ text, kind }) => (kind ? `<span class="t-${kind}">${escapeHtml(text)}</span>` : escapeHtml(text)))
+		.join('');
 }
 
 // The token patterns of src/lib/wire.tmLanguage.json, in the same order.
@@ -40,18 +54,26 @@ const VERILOG = new RegExp(
 		'(?<comment>//.*)',
 		String.raw`(?<attribute>\x60\w+)`,
 		String.raw`(?<number>\b\d+'[sS]?[bodhBODH][0-9a-fA-F_xzXZ?]+|\b\d+\b)`,
-		String.raw`(?<keyword>\b(?:module|endmodule|input|output|inout|wire|reg|logic|assign|always|initial|begin|end|if|else|case|casez|endcase|default|posedge|negedge|or|localparam|parameter|signed|integer|function|endfunction|generate|endgenerate|for|genvar)\b)`,
+		String.raw`(?<keyword>\b(?:module|endmodule|input|output|inout|wire|reg|logic|assign|always|always_comb|always_ff|initial|forever|begin|end|if|else|case|casez|unique|priority|endcase|default|posedge|negedge|or|localparam|parameter|signed|integer|function|endfunction|generate|endgenerate|for|genvar|typedef|enum|struct|packed|assert|assume|cover|property|disable|iff)\b)`,
 		String.raw`(?<fn>\$\w+)`,
 	].join('|'),
 	'gm',
 );
 
+export function wireSegments(code: string): Segment[] {
+	return segments(code, WIRE);
+}
+
+export function verilogSegments(code: string): Segment[] {
+	return segments(code, VERILOG);
+}
+
 export function wire(code: string): string {
-	return tokens(code, WIRE).replace(/class="t-number2"/g, 'class="t-number"');
+	return toHtml(wireSegments(code));
 }
 
 export function verilog(code: string): string {
-	return tokens(code, VERILOG);
+	return toHtml(verilogSegments(code));
 }
 
 /** Diagnostics, simulation traces and test and formal results. */

@@ -1,9 +1,11 @@
 // @ts-check
 
+import { satteri } from '@astrojs/markdown-satteri';
 import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import { ExpressiveCodeTheme } from '@astrojs/starlight/expressive-code';
 import { defineConfig } from 'astro/config';
+import inlineCode from './src/lib/inline-code-plugin.ts';
 import { commands, stdModules } from './src/lib/reference.ts';
 import { darkTheme, lightTheme } from './src/lib/theme.ts';
 import wireGrammar from './src/lib/wire.tmLanguage.json' with { type: 'json' };
@@ -24,6 +26,8 @@ export default defineConfig({
 	trailingSlash: 'always',
 	build: { format: 'directory', inlineStylesheets: 'always' },
 	devToolbar: { enabled: false },
+	// Inline code is coloured as Wire or Verilog where it reads as code.
+	markdown: { processor: satteri({ hastPlugins: [inlineCode] }) },
 	integrations: [
 		// Named here, Starlight leaves the sitemap to it.
 		sitemap(),

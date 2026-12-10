@@ -1,9 +1,11 @@
 ---
+import Code from '../components/Code.astro';
 import Install from '../components/Install.astro';
 import Playground from '../components/Playground.astro';
 import Session from '../components/Session.astro';
 import Snippet from '../components/Snippet.astro';
 import Site from '../layouts/Site.astro';
+import { inline } from '../lib/markdown';
 import { version } from '../lib/wire';
 
 const rejects = [
@@ -27,8 +29,6 @@ const tools = [
 	{ command: 'lsp', text: 'Type, width and clock domain on hover, go to definition, completion.' },
 ];
 
-// Inline code in the short texts above.
-const code = (text: string) => text.replace(/`([^`]+)`/g, '<code>$1</code>');
 ---
 
 <Site
@@ -70,10 +70,10 @@ const code = (text: string) => text.replace(/`([^`]+)`/g, '<code>$1</code>');
 			<div class="case__text">
 				<h3>A lost carry</h3>
 				<p>
-					With <code>a = 200</code> and <code>b = 100</code>, <code>avg</code> is 22. Verilog sizes the sum to the
-					8-bit result, so the carry is gone before the shift. <code>verilator -Wall</code> says nothing.
+					With <Code>a = 200</Code> and <Code>b = 100</Code>, <Code>avg</Code> is 22. Verilog sizes the sum to the
+					8-bit result, so the carry is gone before the shift. <Code>verilator -Wall</Code> says nothing.
 				</p>
-				<p>In Wire, <code>a + b</code> is a <code>u&lt;9&gt;</code>, and dropping a bit is something you write.</p>
+				<p>In Wire, <Code>a + b</Code> is a <Code>u&lt;9&gt;</Code>, and dropping a bit is something you write.</p>
 			</div>
 			<div class="case__code">
 				<Snippet file="home/Avg.v" />
@@ -85,11 +85,11 @@ const code = (text: string) => text.replace(/`([^`]+)`/g, '<code>$1</code>');
 			<div class="case__text">
 				<h3>A clock crossing</h3>
 				<p>
-					Every signal has a clock domain. A register in <code>Fast</code> that samples one from{' '}
-					<code>Sys</code> with no synchronizer does not compile.
+					Every signal has a clock domain. A register in <Code>Fast</Code> that samples one from{' '}
+					<Code>Sys</Code> with no synchronizer does not compile.
 				</p>
 				<p>
-					Crossings go in modules marked <code>#[crossing]</code>, so a reviewer knows where to look. The standard
+					Crossings go in modules marked <Code>#[crossing]</Code>, so a reviewer knows where to look. The standard
 					library has the usual ones.
 				</p>
 			</div>
@@ -102,7 +102,7 @@ const code = (text: string) => text.replace(/`([^`]+)`/g, '<code>$1</code>');
 			<div class="case__text">
 				<h3>An overflow</h3>
 				<p>
-					Assertions are part of the language. <code>wire formal</code> proves them, or prints the inputs that break
+					Assertions are part of the language. <Code>wire formal</Code> proves them, or prints the inputs that break
 					one, cycle by cycle.
 				</p>
 			</div>
@@ -117,7 +117,7 @@ const code = (text: string) => text.replace(/`([^`]+)`/g, '<code>$1</code>');
 					<li>
 						<a href={`/errors/#${reject.anchor}`}>
 							<span class="rejects__kind">error[{reject.kind}]</span>
-							<span set:html={code(reject.text)} />
+							<span set:html={inline(reject.text)} />
 						</a>
 					</li>
 				))
@@ -142,7 +142,7 @@ const code = (text: string) => text.replace(/`([^`]+)`/g, '<code>$1</code>');
 							<span class="tools__cmd">
 								<span class="tools__prompt">$</span> wire {tool.command}
 							</span>
-							<span class="tools__text" set:html={code(tool.text)} />
+							<span class="tools__text" set:html={inline(tool.text)} />
 						</a>
 					</li>
 				))
@@ -194,7 +194,7 @@ const code = (text: string) => text.replace(/`([^`]+)`/g, '<code>$1</code>');
 		<div>
 			<h2>From nothing to a simulated counter.</h2>
 			<p class="intro">
-				<code>wire new</code> makes a spool, a project with a <code>wire.toml</code> and a counter to start from. Wire is at {version}, and the language can still change between releases, so read the{' '}
+				<Code>wire new</Code> makes a spool, a project with a <Code>wire.toml</Code> and a counter to start from. Wire is at {version}, and the language can still change between releases, so read the{' '}
 				<a href="/docs/changelog/">changelog</a> when you update.
 			</p>
 			<Install />

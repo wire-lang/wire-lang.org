@@ -75,3 +75,30 @@
 
 	color-scheme: light;
 }
+
+/* Token colours, for code highlighted outside Expressive Code. */
+.t-comment {
+	color: var(--syn-comment);
+}
+.t-keyword {
+	color: var(--syn-keyword);
+}
+.t-type {
+	color: var(--syn-type);
+}
+.t-number {
+	color: var(--syn-number);
+}
+.t-string,
+.t-ok {
+	color: var(--syn-string);
+}
+.t-fn {
+	color: var(--syn-fn);
+}
+.t-attribute {
+	color: var(--syn-attribute);
+}
+.t-domain {
+	color: var(--syn-domain);
+}
