@@ -1,0 +1,12 @@
+module Counter(en: in bool) -> (count: out u<4>) {
+    reg c: u<4> = 0;
+    c.next = if en { c +% 1 } else { c };
+    count = c;
+}
+
+#[test(cycles = 4)]
+module counts_when_enabled() {
+    let en: bool = std::test::stimuli([true, true, false, true]);
+    let dut = Counter(en: en);
+    std::test::expect(dut.count, [0, 1, 2, 2]);
+}

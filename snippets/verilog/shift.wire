@@ -1,0 +1,15 @@
+module Shift<const N: uint, const W: uint = 8>(d: in u<W>) -> (q: out u<W>) {
+    let taps: [u<W>; N + 1];
+    taps[0] = d;
+    for i in 0..N {
+        reg r: u<W> = 0;
+        r.next = taps[i];
+        taps[i + 1] = r;
+    }
+    q = taps[N];
+}
+
+#[top]
+module Top(d: in u<8>) -> (q: out u<8>) {
+    q = Shift::<3>(d);
+}

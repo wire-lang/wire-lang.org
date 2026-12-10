@@ -1,0 +1,36 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { commandHelp, commands } from '../../../../lib/reference';
+import { version } from '../../../../lib/wire';
+
+// Each command with the first line of its help.
+const rows = commands.map((command) => ({ command, summary: commandHelp(command).split('\n')[0] }));
+---
+
+<StarlightPage
+	frontmatter={{ title: 'Command line', description: `The commands of wire ${version}, with what each one does.` }}
+>
+	<p>
+		<code>wire</code> is one executable. These are its commands in <code>wire {version}</code>. Each page has the
+		command's full help.
+	</p>
+	<table>
+		<thead>
+			<tr><th>Command</th><th>What it does</th></tr>
+		</thead>
+		<tbody>
+			{
+				rows.map((row) => (
+					<tr>
+						<td>
+							<a href={`/docs/reference/cli/${row.command}/`}>
+								<code>wire {row.command}</code>
+							</a>
+						</td>
+						<td>{row.summary}</td>
+					</tr>
+				))
+			}
+		</tbody>
+	</table>
+</StarlightPage>

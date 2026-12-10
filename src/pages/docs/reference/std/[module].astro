@@ -1,0 +1,48 @@
+---
+import { Code } from '@astrojs/starlight/components';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { blocks } from '../../../../lib/markdown';
+import { preludeNames, stdModules } from '../../../../lib/reference';
+import { version } from '../../../../lib/wire';
+
+export function getStaticPaths() {
+	return stdModules().map((module) => ({ params: { module: module.slug }, props: { module } }));
+}
+
+const { module } = Astro.props;
+const prelude = new Set(preludeNames());
+const source = `https://github.com/wire-lang/wire/blob/v${version}/${module.file}`;
+const headings = module.items.map((item) => ({ depth: 2, slug: item.name, text: item.name }));
+---
+
+<StarlightPage
+	frontmatter={{ title: module.path, description: `The public items of ${module.path} in Wire ${version}.` }}
+	headings={headings}
+>
+	<p>
+		The public items of <code>{module.path}</code> in Wire {version}, with their doc comments.{' '}
+		<a href={source}>Source</a>.
+		{module.path === 'std' && <span>Items marked <em>prelude</em> are visible in every file without a <code>use</code>.</span>}
+	</p>
+	{
+		module.items.map((item) => (
+			<section>
+				<h2 id={item.name}>
+					{item.name} <small class="kind">{item.kind}</small>
+					{prelude.has(`${module.path}::${item.name}`) && <small class="kind">prelude</small>}
+				</h2>
+				<Code code={[...item.attributes, item.declaration].join('\n')} lang="wire" />
+				{item.doc && <Fragment set:html={blocks(item.doc)} />}
+			</section>
+		))
+	}
+</StarlightPage>
+
+<style>
+	.kind {
+		font-size: var(--sl-text-xs);
+		font-weight: normal;
+		color: var(--sl-color-gray-3);
+		margin-inline-start: 0.5rem;
+	}
+</style>

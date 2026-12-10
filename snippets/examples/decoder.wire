@@ -1,0 +1,42 @@
+use std::test::{expect, stimuli};
+
+enum Op {
+    Add,
+    Sub,
+    And,
+    Or,
+}
+
+enum Instr {
+    Alu { op: Op, rd: u<3>, rs: u<3> },
+    Load { rd: u<3>, value: u<8> },
+    Jump(u<8>),
+    Halt,
+}
+
+/// Decodes a 16-bit word. Its top two bits select the form.
+module Decode(word: in u<16>) -> (instr: out Instr) {
+    instr = match word[15:14] {
+        0 => Instr::Alu { op: Op::from_bits(word[13:12]), rd: word[11:9], rs: word[8:6] },
+        1 => Instr::Load { rd: word[11:9], value: word[7:0] },
+        2 => Instr::Jump(word[7:0]),
+        _ => Instr::Halt,
+    };
+}
+
+/// Whether an instruction writes a register, and which one.
+fn writes(instr: Instr) -> (bool, u<3>) {
+    match instr {
+        Instr::Alu { rd, .. } => (true, rd),
+        Instr::Load { rd, .. } => (true, rd),
+        _ => (false, 0),
+    }
+}
+
+#[test(cycles = 4)]
+module decodes_each_form() {
+    let word: u<16> = stimuli([0x1a80, 0x462a, 0x8040, 0xc000]);
+    let (write, rd) = writes(Decode(word));
+    expect(write, [true, true, false, false]);
+    expect(rd, [5, 3, 0, 0]);
+}

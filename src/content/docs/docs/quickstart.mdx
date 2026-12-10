@@ -1,0 +1,87 @@
+---
+title: Quickstart
+description: Create a Wire project, check it, simulate it, test it, format it and emit Verilog, in five minutes.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Session from '../../../components/Session.astro';
+import { version } from '../../../lib/wire';
+
+This page takes you from an empty directory to a tested design and its Verilog. It needs `wire` on your `PATH`, and nothing else. See [Install](/docs/install/). Every command and its output below comes from a run of Wire {version} when this site was built.
+
+## Create a spool
+
+A spool is a Wire project: a directory with a `wire.toml`, and sources under `src/`.
+
+<Session commands={['wire new blinky', 'cd blinky', 'cat wire.toml', 'cat src/root.wire']} />
+
+`wire new` also writes a `.gitignore` that holds `/build/`, where the commands below write their output.
+
+`src/root.wire` holds an 8-bit counter:
+
+- `#[top]` marks the module to build. A spool with one module can leave it out.
+- `en` is a 1-bit input, and `count` an 8-bit output.
+- `reg c: u<8> = 0;` declares a register that resets to 0.
+- `c.next` is the value the register loads at the clock edge. `+%` adds and wraps at 255. A plain `+` gives a 9-bit result, and this line would not compile with it.
+- The clock and the reset are not written. The module is in the default clock domain, `Sys`, with a clock `clk`, a synchronous active-high reset `rst` and a period of 10 ns.
+
+[Wire for Verilog users](/docs/verilog/) explains each construct by the Verilog it replaces.
+
+## Check and simulate
+
+The commands find the spool from the current directory, so run them inside `blinky`.
+
+<Session from="quickstart/blinky" commands={['wire check', 'wire sim --cycles 4 --set en=1']} />
+
+`wire check` prints nothing when the design has no errors. Otherwise it prints each error with its place in the source. [What Wire rejects](/errors/) shows the errors you are most likely to meet.
+
+`wire sim` holds each input at the value `--set` gives it, and before each clock edge it prints the time in picoseconds, the clock domains that have an edge then, and every output. With `--vcd`, it also writes a VCD trace:
+
+<Session from="quickstart/blinky" commands={['wire sim --cycles 4 --set en=1 --vcd', 'ls build/blinky']} />
+
+## Test
+
+`wire sim` cannot change an input over time. A test can. Add this test to `src/root.wire`, after `Top`:
+
+<Snippet file="quickstart/tested/src/root.wire" lines="8-12" title="src/root.wire" />
+
+A test is a module with no ports, marked `#[test]`. It instantiates the design, drives its inputs, and checks what comes out:
+
+- `Top(en: true)` instantiates `Top` with `en` tied high, and `dut.count` reads its output.
+- `std::test::expect` asserts that `dut.count` is 0, 1, 2 and 3 at the first four clock edges after reset.
+- `cycles = 4` runs four clock edges after the reset is released. `wire test` drives the clock and reset itself.
+
+<Session from="quickstart/tested" commands={['wire test']} />
+
+Change the last expected value to 4, and the test fails at that edge. The error points at the assertion inside `expect`, and at the line of your test that instantiated it:
+
+<Session from="quickstart/failing" commands={['wire test']} failing={['wire test']} />
+
+A failed test exits with status 1, so `wire test` works in CI as it is. With [Verilator](https://verilator.org) 5 installed, `wire test --verilator` runs every test a second time, in Verilator, on the emitted Verilog, and fails unless both runs pass.
+
+## Format
+
+`wire fmt` rewrites every source of the spool in one layout. `wire fmt --check` changes nothing, lists the files it would change, and exits with status 1 if there are any. Here it runs on a copy of the counter written without care for layout:
+
+<Session
+	from="quickstart/messy"
+	commands={['cat src/root.wire', 'wire fmt --check', 'wire fmt', 'cat src/root.wire']}
+	failing={['wire fmt --check']}
+/>
+
+There are no layout options. The only part of your layout it keeps is blank lines between items and between statements. Editors that use `wire lsp` format the same way.
+
+## Emit Verilog
+
+<Session from="quickstart/blinky" commands={['wire verilog', 'cat build/blinky/Top.v']} />
+
+`wire verilog` writes one Verilog-2005 file per module into `build/blinky`, named after the module. The `Sys` domain became the `clk` and `rst` ports, and the register keeps its name, `c`. Each run deletes the other `.v` files in that directory, so a module you removed does not linger. `--out DIR` writes somewhere else and deletes nothing.
+
+The output passes `verilator --lint-only -Wall`.
+
+## Next
+
+- [Wire for Verilog users](/docs/verilog/): the language, by the Verilog it replaces.
+- [Examples](/docs/examples/): small, complete designs.
+- [Using Wire in your flow](/docs/flow/): Wire next to the tools you already use.
+- [`wire formal`](/docs/reference/cli/formal/): check your assertions against every input sequence up to a number of cycles, with Pono.

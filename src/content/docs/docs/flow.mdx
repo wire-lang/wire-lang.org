@@ -1,0 +1,172 @@
+---
+title: Using Wire in your flow
+description: What wire verilog writes and how it names modules, ports and signals, how existing Verilog and vendor primitives come in as extern modules, and how to adopt Wire one module at a time.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Session from '../../../components/Session.astro';
+import { version } from '../../../lib/wire';
+
+Wire stops at Verilog. It does no synthesis, place and route or timing analysis. This page shows where it meets the tools you already use. Every output on it comes from Wire {version}, run when this site was built.
+
+## Spools and targets
+
+A spool is a directory with a `wire.toml`, and its sources are under `src/`. This one has two files and two targets:
+
+<Session from="flow/spool" commands={['cat wire.toml', 'cat src/root.wire', 'cat src/blink.wire']} />
+
+- `src/root.wire` is the root package. `src/blink.wire` is the package `blink`, and `blink::Blink` names its module from any file.
+- Each `[target.NAME]` is a design to build. `top` names its top module, with generic arguments if it has any. `name` renames the top module in the Verilog.
+- `default` picks the target when you don't pass `--target`. A spool with one target needs no `default`, and a spool with no targets builds its only module, or the one marked `#[top]`.
+- `--file FILE` compiles one file without a spool. The examples on this site use it.
+
+## What `wire verilog` writes
+
+<Session from="flow/spool" commands={['wire verilog', 'ls build/board', 'wire verilog --target bench', 'ls build/bench']} />
+
+- The output is Verilog-2005, one file per module: `build/<target>/<Module>.v`. A spool without targets writes to `build/<spool name>/`.
+- `wire verilog` deletes the other `.v` files in that directory, so a module you removed does not linger. It deletes nothing else.
+- `--out DIR` writes to `DIR` instead and deletes nothing. `--out -` prints the modules. With `--file`, it prints them unless `--out` names a directory.
+- The output passes `verilator --lint-only -Wall`, with and without `-DSYNTHESIS`.
+
+The modules of the `board` target:
+
+<Snippet file="flow/spool" run="verilog --out -" outputOnly outputLang="verilog" />
+
+- The top module keeps the name it is declared with, `Top`. A target's `name` renames it, as `blink_bench` does above. With `--file`, `--top-name NAME` does the same.
+- Every other module that is not generic keeps its name. A generic one gets its arguments in its name: `Blink::<24>` is `Blink__W_24`.
+- Each module starts with a comment that names it as you wrote it and the file it comes from, then `` `timescale 1ns / 1ns ``. The comment holds no line number and no version, so the file changes only when the module does.
+- Tools warn about, or reject, a design where only some modules have a time scale. Give your own Verilog files one too.
+- Instances keep the name of their `let`: `fast_blink`. The wire an instance output drives is `<instance>_<port>`.
+
+### Ports and names
+
+<div class="pair">
+<div>
+<Snippet file="flow/ports.wire" />
+</div>
+<div>
+<Snippet file="flow/ports.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- Clocks and resets come first, a domain's clock before its reset, under the names its `domain` gives them. Then the inputs, then the outputs, each in the order you declared them.
+- An interface port is one port per field, named `<port>_<field>`, in the direction the module sees for that field. `#[name]` on the port renames the parts, here to the AXI-Stream names. Without it the ports would be `s_axis_valid`, `s_axis_ready` and `s_axis_data`.
+- A struct or enum port is one vector of its width.
+- An `s<N>` port is declared `signed`. Inside the module every net is unsigned, so a signed input is converted once, to `s_axis_tdata_u`, and a signed output is converted where it is assigned.
+- Registers, `let`s and ports keep their source names. `#[name("sum_q")]` on a `reg`, `let` or `mem` pins the name, for a constraint or a script that refers to it. Names the compiler makes up, such as `next_t0`, depend on the design around them and can change.
+- A module has a reset port only if it needs the reset: a register with a reset value, or an assertion. Registers without a reset value, memories and pipeline stage registers ignore reset.
+- Assertions are inside `` `ifndef SYNTHESIS ``, with any hardware that only assertions read. They call the SystemVerilog task `$error`. Define `SYNTHESIS` and they are gone.
+- `lint_off` comments waive Verilator warnings that the output triggers on purpose. Here `UNUSEDSIGNAL` covers `next`, whose top bit only the assertion reads, and `CMPCONST` and `UNSIGNED` cover a module with ordering comparisons. No other warning is waived.
+
+## Synthesis
+
+Give the build directory to your tool like any Verilog source. This builds the spool above for an iCE40 UP5K with the open-source tools:
+
+```sh
+wire verilog
+yosys -p "read_verilog build/board/*.v; synth_ice40 -top Top -json beacon.json"
+nextpnr-ice40 --up5k --package sg48 --json beacon.json --pcf-allow-unconstrained --asc beacon.asc
+icepack beacon.asc beacon.bin
+```
+
+These commands were checked with Wire 0.5.0, Yosys 0.71 and nextpnr 0.11. For a real board, replace `--pcf-allow-unconstrained` with `--pcf` and your pin file.
+
+- A `mem` with a synchronous read becomes block RAM in Yosys: an `SB_RAM40_4K` on iCE40 and a `DP16KD` on ECP5. `Fifo` from the standard library keeps its words in one.
+- In a domain with `init: defined`, the default, registers start at their reset value, and the Verilog says so with an `initial` line, as above. That suits FPGAs. For an ASIC, declare the domain with `init: unknown`, and no `initial` is emitted.
+- `dontcare` is `{N{1'bx}}` in the Verilog, so synthesis may pick whatever is cheapest.
+- Wire writes no timing constraints. Your clock ports have the names you gave them in each `domain`. A domain's `period_ps` is the period the simulator uses, not a constraint.
+- Wire has no way to pass a synthesis attribute through to the Verilog.
+
+## Existing Verilog and vendor primitives
+
+An extern module is a typed signature for a module defined somewhere else: your own Verilog, a vendor primitive, an IP core. Here is an existing debouncer:
+
+<Snippet file="flow/debounce/debounce.v" />
+
+And a Wire design that uses it:
+
+<div class="pair">
+<div>
+<Snippet file="flow/debounce/button.wire" />
+</div>
+<div>
+<Snippet file="flow/debounce/button.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- `#[name]` is the module's name in Verilog, and `#[params]` gives its parameters. A parameter's value can use the extern module's generic parameters, as `CYCLES = CYCLES` does.
+- A `clock` or `reset` input takes no argument. It is connected to its domain's clock or reset, here the default domain's `clk` and `rst`.
+- `#[name]` on a port gives its Verilog name, so the Wire side can name it its own way: `pin` for `in` and `level` for `out`.
+- You instantiate it like any module. `wire verilog` writes no file for it, so you give your tool `debounce.v` next to the build directory.
+
+### Simulating a design with black boxes
+
+Wire cannot see inside `debounce.v`, so it cannot simulate the design:
+
+<Snippet file="flow/debounce/button.wire" run="sim --cycles 2" error="MissingSimModel" outputOnly />
+
+`#[sim]` names a Wire module that does what the Verilog does, its model. The model has the same ports, without the clocks and resets:
+
+<Snippet file="flow/debounce/button_model.wire" lines="1-28" run="test" />
+
+- The rest of the file is `Top` from above and the test `ignores_short_pulses`.
+- `wire sim`, `wire test` and `wire formal` use the model. `wire verilog` still instantiates `debounce`, and does not emit the model.
+- `wire test --verilator` runs the model too, not `debounce.v`. It checks the Verilog that Wire emits, not your own.
+
+### Clocks from a primitive
+
+An extern module can have `clock` outputs, as a PLL does. Each drives the clock of a domain:
+
+<Snippet file="flow/pll.wire" />
+
+<Snippet file="flow/pll.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+
+- `Top` has one clock input, `clk`, the clock of `Sys`, and it goes to `CLKIN1`. `clk_pix`, the clock of `Pix`, is a wire that the PLL drives, and `count` runs on it.
+- `LOCKED` is a value, so simulating the PLL needs a model to drive it. `PllModel` says it is locked from the start.
+- In simulation, a clock from an extern module ticks at its domain's `period_ps`. An extern module whose outputs are all clocks and resets needs no model.
+
+<Snippet file="flow/pll.wire" run="sim --cycles 6" outputOnly />
+
+`Pix` has a 40 ns period, so it ticks at every fourth edge of `Sys`.
+
+## One module at a time
+
+To use a Wire module in a Verilog design, run `wire verilog` and instantiate the result from your Verilog under its own name, with the port names above.
+
+To use a Verilog module in a Wire design, declare it `extern` and instantiate it. Give it a `#[sim]` model to simulate and test the design in Wire.
+
+Here is hand-written Verilog that instantiates `Accumulate`, from [Ports and names](#ports-and-names) above:
+
+<Snippet file="flow/sensor_top.v" />
+
+The two files together pass `verilator --lint-only -Wall`.
+
+Keep `build/` out of version control. `wire new` writes a `.gitignore` that does it. Run `wire verilog` in your build script, before synthesis.
+
+## Your simulator and testbench
+
+- The emitted Verilog is plain Verilog-2005. A testbench you already have instantiates the emitted module like any other.
+- Wire's own tests are `#[test]` modules, which `wire test` runs. `wire test --verilator` also emits each test with a Verilog testbench and runs it in Verilator, so you see the same test pass in the simulator and on the Verilog.
+- `wire formal` checks the assertions of the top module by bounded model checking, with [Pono](https://github.com/stanford-centaur/pono).
+
+## Waveforms
+
+<Session from="flow/spool" commands={['wire sim --cycles 3 --vcd', 'ls build/board']} />
+
+- `wire sim --vcd` writes `trace.vcd` to the build directory. With `--file FILE`, it writes it next to `FILE`, with the extension `.vcd`.
+- `wire formal --vcd` writes a counterexample's trace to `formal.vcd` in the build directory. With `--file FILE`, it writes it next to `FILE`, with the extension `.formal.vcd`.
+- A trace has one scope per instance, named as in the Verilog: `Top`, then `fast_blink` and `slow_blink`. Ports, registers and `let`s appear under their names, and an undefined bit is `x`.
+- Open it in GTKWave, Surfer or any other VCD viewer.
+
+## Checks in CI
+
+`wire check`, `wire test` and `wire fmt --check` each exit with status 1 when something fails, so each can be a CI step. `wire fmt --check` writes nothing and prints the files that are not in the canonical layout.
+
+## The language server
+
+`wire lsp` is a language server. It runs the compiler's own parser and elaborator, so the errors in your editor are the ones `wire check` prints. [Install](/docs/install/#editors) says how to set it up in Zed, Neovim and other editors.
+
+- A file under a spool's `src/` belongs to that spool. The server elaborates the top module of each target, and each test module. Any other file is compiled alone, as `--file` does.
+- Hover shows a signal's type, width and clock domain. In a generic module it shows one line per instance. On `count` in `src/blink.wire` above, it shows `Blink::<4>: u<4> @Sys`, `Blink::<24>: u<24> @Sys` and `Blink::<25>: u<25> @Sys`, from both targets.
+- It also offers go to definition, references, completion and formatting. Formatting gives the layout `wire fmt` gives.

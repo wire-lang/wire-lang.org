@@ -1,0 +1,21 @@
+/// Counts up while `en`. `wrap` is high in the cycle the count rolls over.
+module Counter<const W: uint>(en: in bool) -> (count: out u<W>, wrap: out bool) {
+    reg c: u<W> = 0;
+    c.next = if en { c +% 1 } else { c };
+    count = c;
+    wrap = en && c == (1 << W) - 1;
+}
+
+#[top]
+module Top(en: in bool) -> (count: out u<4>, wrap: out bool) {
+    let counter = Counter::<4>(en: en);
+    count = counter.count;
+    wrap = counter.wrap;
+}
+
+#[test(cycles = 20)]
+module wraps_after_fifteen() {
+    let dut = Counter::<4>(en: true);
+    assert dut.wrap == (dut.count == 15), "wrap marks the last count";
+    cover dut.wrap;
+}

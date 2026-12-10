@@ -1,0 +1,54 @@
+---
+// Shows a file from `snippets/`, and the output of running wire on it.
+//
+// A `.wire` file is always checked. With `run`, the page also shows the
+// command and its output. `fails` or `error` says the run must fail, and
+// the build fails if a run ends any other way.
+import { Code } from '@astrojs/starlight/components';
+import { readSnippet, runSnippet } from '../lib/wire';
+
+interface Props {
+	/** A path under `snippets/`. */
+	file: string;
+	/** Show only these lines, as "3-5" or "4". The whole file is still checked. */
+	lines?: string;
+	/** A wire command to run on the file, such as "sim --cycles 4". */
+	run?: string;
+	fails?: boolean;
+	error?: string;
+	/** Hide the source, and show only the output. */
+	outputOnly?: boolean;
+	/** Show the output as this language: "verilog" for `wire verilog --out -`. */
+	outputLang?: string;
+	/** A title for the source block, instead of the file name. */
+	title?: string;
+	/** Hide the source block's title. */
+	untitled?: boolean;
+}
+
+const { file, lines, run, fails, error, outputOnly, outputLang, title, untitled } = Astro.props;
+const lang = file.endsWith('.v') || file.endsWith('.sv') ? 'verilog' : file.endsWith('.wire') ? 'wire' : 'text';
+
+let source = '';
+if (!outputOnly) {
+	source = readSnippet(file).replace(/\s+$/, '');
+	if (lines) {
+		const [first, last = first] = lines.split('-').map(Number);
+		source = source.split('\n').slice(first - 1, last).join('\n');
+	}
+}
+
+const name = file.split('/').pop();
+if (lang === 'wire' && !run) runSnippet(file, 'check', { fails, error });
+const result = run ? runSnippet(file, run, { fails, error }) : undefined;
+---
+
+{!outputOnly && <Code code={source} lang={lang} title={untitled ? undefined : (title ?? name)} />}
+{
+	result &&
+		(outputLang ? (
+			<Code code={result.output} lang={outputLang} title={result.command} />
+		) : (
+			<Code code={`$ ${result.command}\n${result.output}`} lang="text" frame="terminal" />
+		))
+}

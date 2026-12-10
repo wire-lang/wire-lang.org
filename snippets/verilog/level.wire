@@ -1,0 +1,7 @@
+module Level(push: in bool, pop: in bool) -> (level: out u<2>) {
+    reg n: u<2> = 0;
+    n.next = if push && !pop { n +% 1 } else if pop && !push { n -% 1 } else { n };
+    level = n;
+
+    assert !(push && n == 3), "push when full";
+}

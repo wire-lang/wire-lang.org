@@ -1,0 +1,41 @@
+use std::stream::{Fifo, Stream};
+use std::test::{expect, stimuli};
+
+/// Offers 0, 1, 2, ... and moves on each time a word is taken.
+module Count() -> (out: out Stream<u<8>>) {
+    reg n: u<8> = 0;
+    out.valid = true;
+    out.data = n;
+    n.next = if out.ready { n +% 1 } else { n };
+}
+
+/// Doubles each word. It holds nothing, so `ready` passes straight through.
+module Double(src: in Stream<u<8>>) -> (dst: out Stream<u<9>>) {
+    dst.valid = src.valid;
+    dst.data = src.data + src.data;
+    src.ready = dst.ready;
+}
+
+/// Takes a word whenever `en`. `last` is the latest word taken, and `got`
+/// counts them.
+module Take(src: in Stream<u<9>>, en: in bool) -> (last: out u<9>, got: out u<4>) {
+    reg word: u<9> = 0;
+    reg n: u<4> = 0;
+    src.ready = en;
+    comb {
+        if src.valid && en {
+            word.next = src.data;
+            n.next = n +% 1;
+        }
+    }
+    last = word;
+    got = n;
+}
+
+#[test(cycles = 8)]
+module doubles_through_a_fifo() {
+    let en: bool = stimuli([false, false, false, true]);
+    let sink = Take(Double(Fifo::<_, 2>(Count())), en);
+    expect(sink.got, [0, 0, 0, 0, 1, 2, 3, 4]);
+    expect(sink.last, [0, 0, 0, 0, 0, 2, 4, 6]);
+}

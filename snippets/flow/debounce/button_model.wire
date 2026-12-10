@@ -1,0 +1,46 @@
+use std::test::{expect, stimuli};
+
+/// What `debounce.v` does, for `wire sim`, `wire test` and `wire formal`.
+module DebounceModel<const CYCLES: uint>(pin: in bool) -> (level: out bool) {
+    reg held: bool = false;
+    reg stable: u<clog2(CYCLES + 1)> = 0;
+    comb {
+        if pin == held {
+            stable.next = 0;
+        } else if stable == CYCLES - 1 {
+            stable.next = 0;
+            held.next = pin;
+        } else {
+            stable.next = stable +% 1;
+        }
+    }
+    level = held;
+}
+
+/// `debounce.v`, an existing Verilog module.
+#[name("debounce")]
+#[params(CYCLES = CYCLES)]
+#[sim(DebounceModel::<CYCLES>)]
+extern module Debounce<const CYCLES: uint>(
+    clk: in clock,
+    rst: in reset,
+    #[name("in")] pin: in bool,
+) -> (#[name("out")] level: out bool);
+
+/// Counts presses of a bouncing button.
+#[top]
+module Top(button: in bool) -> (presses: out u<8>) {
+    let clean = Debounce::<100_000>(pin: button);
+    reg last: bool = false;
+    reg count: u<8> = 0;
+    last.next = clean.level;
+    count.next = if clean.level && !last { count +% 1 } else { count };
+    presses = count;
+}
+
+#[test(cycles = 10)]
+module ignores_short_pulses() {
+    let pin: bool = stimuli([true, false, true, true, true, true, false, true, true, true]);
+    let d = Debounce::<3>(pin: pin);
+    expect(d.level, [false, false, false, false, false, true, true, true, true, true]);
+}

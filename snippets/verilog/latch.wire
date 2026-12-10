@@ -1,0 +1,7 @@
+module Latch(en: in bool, d: in u<8>) -> (q: out u<8>) {
+    comb {
+        if en {
+            q = d;
+        }
+    }
+}

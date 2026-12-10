@@ -1,0 +1,116 @@
+---
+title: Examples
+description: Six small Wire designs with their tests, and the Verilog some of them emit. A counter, a UART transmitter, an instruction decoder, a ready/valid stream through a FIFO, a clock-domain crossing and a pipeline.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import { version } from '../../../lib/wire';
+
+Six small designs, each in one file with a test. Every test passes `wire test`, which runs it in Wire's simulator. Every test also passes `wire test --verilator`, which emits the test and the design as Verilog and runs them again in Verilator. The output on this page comes from Wire {version}, run when this site was built.
+
+To run one, save it to a file and run its tests:
+
+<Snippet file="examples/counter.wire" run="test" outputOnly />
+
+## A counter
+
+A generic module, a register, and a test that checks a property on every cycle.
+
+<Snippet file="examples/counter.wire" run="test" />
+
+- `W` is a compile-time parameter, like a Verilog `parameter`. `Counter::<4>` is a 4-bit counter.
+- `c +% 1` wraps at 2<sup>W</sup>. A plain `c + 1` is a `u<W+1>`, and assigning it to `c.next` is an error, because the carry would be lost.
+- `(1 << W) - 1` is computed by the compiler, since `W` is a constant.
+- The test is a module with no ports. `assert` is checked at every clock edge after reset. `cover` fails the test if `wrap` is never high.
+
+## A UART transmitter
+
+A state machine with a bit timer and a shift register.
+
+<Snippet file="examples/uart.wire" run="test" />
+
+- The width of `tick` follows from `DIV`: `u<clog2(DIV)>`.
+- In the `comb` block, a register that a path does not assign holds its value, so only the changes are written. Every other signal a `comb` block assigns must be assigned on every path, or it is a compile error. There are no latches.
+- Both `match`es cover every `Phase`. A phase added later is an error at each of them until it is handled.
+- `stimuli` gives a value per cycle, and `expect` checks one per cycle. `dut.tx as u<1>` lets the expected bits be written as `0` and `1`.
+
+The Verilog for `UartTx`, with its default `DIV` of 868:
+
+<Snippet file="examples/uart.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+
+- `clk` and `rst` come from the default clock domain, `Sys`: rising edge, synchronous reset, active high.
+- `Phase` is a 2-bit encoding with one `localparam` per variant.
+- Each `match` on `phase` becomes a `case` statement in an `always @*` block: one for `tx`, and one for each register that the `match` in the `comb` block assigns. One clocked `always` block loads every register.
+- `tick` is 10 bits, `clog2(868)`. `busy` and the `tick` update test the same thing, `phase != Phase_Idle`, so the Verilog computes it once and reuses `busy`.
+
+## An instruction decoder
+
+Enums that carry data, and `match` to build them and take them apart.
+
+<Snippet file="examples/decoder.wire" run="test" />
+
+- An `Instr` is one vector: the tag in the top bits, then the fields of one variant. The rest of the design passes it around as a single typed value.
+- `writes` cannot read `rd` from a `Jump`. The fields of a variant exist only inside the arm that matched it.
+- A function is combinational logic, inlined where it is called. `writes` returns a tuple, and `let (write, rd)` takes it apart.
+
+The Verilog for `Decode`:
+
+<div class="pair">
+<div>
+<Snippet file="examples/decoder.wire" lines="3-25" title="decoder.wire" />
+</div>
+<div>
+<Snippet file="examples/decoder.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+`instr` is 13 bits: a 2-bit tag and 11 bits for the widest variant, `Alu`. A shorter variant is padded with zeros at the bottom. `wire verilog` emits the top module, `Decode`, and what it instantiates, so the function and the test are not in the output.
+
+## A stream through a FIFO
+
+Ready/valid interfaces, connected end to end, with a FIFO from the standard library in between.
+
+<Snippet file="examples/stream.wire" run="test" />
+
+- A `Stream<T>` port is three signals: `valid` and `data` go one way, `ready` the other. One argument connects all three. In Verilog each is a port of its own, such as `src_valid`.
+- `Fifo::<_, 2>` holds two words. The `_` is the element type, inferred from what is connected, and so is its clock domain.
+- `Double` changes the type of the stream from `u<8>` to `u<9>`, because a sum is one bit wider than its operands.
+- The test holds `en` low for three cycles, so the FIFO fills and `Count` stalls. Then it takes a word every cycle.
+
+## A clock-domain crossing
+
+Two clock domains, and a stream that crosses from one to the other.
+
+<Snippet file="examples/cdc.wire" run="test" />
+
+- `Source` and `Sink` take their clock domain as a parameter. The test puts `Source` in `Sys`, with a 10 ns period, and `Sink` in `Fast`, with 5 ns.
+- `AsyncFifo` is a `#[crossing]` module from `std::cdc`. Only in such a module may a value from one domain reach a register of another.
+- The test runs both clocks, and the assertion inside `Sink` checks every word.
+
+Connect `Source` to `Sink` without the FIFO, `Sink::<Fast>(source)`, and the test does not compile:
+
+<Snippet file="examples/cdc_direct.wire" run="test" error="DomainMismatch" outputOnly />
+
+The compiler reports `ready`, which would cross from `Fast` back to `Sys`. `valid` and `data` would cross the other way.
+
+## A pipeline
+
+A fixed-latency datapath. The compiler places the stage registers.
+
+<Snippet file="examples/pipeline.wire" run="test" />
+
+- `stage;` ends a stage. A value used in a later stage reaches it through one register per stage.
+- `offset` arrives with `x` and `gain`, but is used one stage later, so the compiler delays it by one register. A value is always lined up with the stage that reads it.
+- `latency 2` is part of the signature and is checked against the body. A body with another number of stages is a `LatencyMismatch` error.
+- The test checks `y` from the first edge after reset. `x` was 1 during reset, so `y` is 15 for the first three edges, then grows by 10 at each edge.
+- The stage registers have no reset value, and `reset_cycles = 2` fills them before the first check. With one reset cycle, `y` would still be undefined at the first edge. Wire's simulator skips a check of an undefined value, but Verilator has none and checks whatever value it picked, so the test would fail there.
+
+The Verilog for the pipeline:
+
+<Snippet file="examples/pipeline.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+
+The stage registers take the names of the values they hold and their stage: `product_s1`, `offset_s1` and `sum_s2`. They have no reset value, so `scale` has no reset port. `Top` instantiates the pipeline as a module named after it, `scale`.
+
+## One more
+
+The [home page](/) has a seventh: a fill-level counter with a bug, and the input sequence `wire formal` finds for it.

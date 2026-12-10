@@ -1,0 +1,9 @@
+module Ram(we: in bool, waddr: in u<8>, wdata: in u<8>, raddr: in u<8>) -> (rdata: out u<8>) {
+    mem ram: [u<8>; 256];
+    comb {
+        if we {
+            ram.write(waddr, wdata);
+        }
+    }
+    rdata = ram.read(raddr);
+}

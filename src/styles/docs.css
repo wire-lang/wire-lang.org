@@ -1,0 +1,80 @@
+/* Starlight in the site's colours and fonts (tokens.css). Starlight keeps
+   the dark values on :root and the light ones on [data-theme='light'], and
+   its theme menu sets that attribute. */
+@import "./tokens.css";
+
+:root {
+	--sl-font: var(--sans);
+	--sl-font-mono: var(--mono);
+	--sl-color-white: #ededef;
+	--sl-color-gray-1: #d4d4d8;
+	--sl-color-gray-2: #a1a1aa;
+	--sl-color-gray-3: #8a8a93;
+	--sl-color-gray-4: #52525b;
+	--sl-color-gray-5: #303036;
+	--sl-color-gray-6: #18181b;
+	--sl-color-black: #0a0a0b;
+	--sl-color-accent-low: #3a120b;
+	--sl-color-accent: #ff5a3c;
+	--sl-color-accent-high: #ffc4b6;
+	--sl-color-bg-nav: var(--bg);
+	--sl-color-bg-sidebar: var(--bg);
+	--sl-color-hairline: var(--line);
+	--sl-color-hairline-light: var(--line);
+	--sl-color-hairline-shade: #000;
+	--sl-text-code: 0.8125rem;
+	--nav-fg: var(--sl-color-white);
+	--nav-muted: var(--sl-color-gray-2);
+}
+
+:root[data-theme="light"] {
+	--sl-color-white: #18181b;
+	--sl-color-gray-1: #27272a;
+	--sl-color-gray-2: #3f3f46;
+	--sl-color-gray-3: #5f5f68;
+	--sl-color-gray-4: #85858e;
+	--sl-color-gray-5: #cfcfca;
+	--sl-color-gray-6: #ececea;
+	--sl-color-gray-7: #f4f4f2;
+	--sl-color-black: #fbfbfa;
+	--sl-color-accent-low: #f9d9d3;
+	--sl-color-accent: #d93a1f;
+	--sl-color-accent-high: #5c1a10;
+	--sl-color-hairline-shade: #e4e4e0;
+}
+
+/* Titles and section headings in the display face, as on the site pages. */
+h1#_top,
+.sl-markdown-content h2 {
+	font-family: var(--display);
+	font-weight: 600;
+	letter-spacing: -0.04em;
+}
+
+.sl-markdown-content h2 {
+	font-size: 1.5rem;
+}
+
+.sl-markdown-content a {
+	text-decoration-color: var(--sl-color-accent);
+	text-underline-offset: 0.2em;
+}
+
+/* Two code blocks that belong together, such as Wire and its Verilog. The
+   column is too narrow for both side by side, so they stack. */
+.sl-markdown-content .pair {
+	display: grid;
+	gap: 0.75rem;
+}
+.sl-markdown-content .pair > * {
+	margin-top: 0;
+	min-width: 0;
+}
+
+/* The current page in the sidebar: a quiet mark, not a filled block. */
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover {
+	background: var(--sl-color-accent-low);
+	color: var(--sl-color-white);
+	box-shadow: inset 2px 0 0 var(--sl-color-accent);
+}

@@ -1,0 +1,6 @@
+/// `led` toggles every `2^W` cycles.
+pub module Blink<const W: uint>() -> (led: out bool) {
+    reg count: u<W> = 0;
+    count.next = count +% 1;
+    led = count[W - 1];
+}

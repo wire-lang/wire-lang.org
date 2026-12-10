@@ -1,0 +1,77 @@
+/* The colours and fonts of the whole site, the docs included. Dark is the
+   default, and Starlight's theme menu sets data-theme="light". */
+
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/martian-mono";
+
+:root {
+	--bg: #0a0a0b;
+	--bg-raised: #111113;
+	--bg-hover: #18181b;
+	--line: #222226;
+	--line-strong: #34343a;
+	--fg: #ededef;
+	--muted: #9a9aa3;
+	--faint: #6b6b74;
+	--accent: #ff5a3c;
+	--accent-ink: #120604;
+	--accent-soft: rgb(255 90 60 / 0.12);
+	--ok: #6fdc9a;
+	--code-bg: #111113;
+	--code-bar: #0d0d0f;
+	--nav-bg: rgb(10 10 11 / 0.82);
+	--nav-fg: var(--fg);
+	--nav-muted: var(--muted);
+
+	/* The code colours of src/lib/theme.ts, for the playground's highlighter. */
+	--syn-fg: #e4e4e7;
+	--syn-comment: #6e6e78;
+	--syn-keyword: #ff7b5f;
+	--syn-type: #7fc8f8;
+	--syn-number: #f4c76a;
+	--syn-string: #9ee2a8;
+	--syn-fn: #f3d9b1;
+	--syn-attribute: #ffb070;
+	--syn-domain: #7fe0d4;
+	--syn-operator: #a1a1aa;
+
+	--sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--display: "Martian Mono Variable", var(--mono);
+	--wrap: 76rem;
+	--gutter: clamp(1.25rem, 4vw, 2.5rem);
+
+	color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+	--bg: #fbfbfa;
+	--bg-raised: #f4f4f2;
+	--bg-hover: #ececea;
+	--line: #e4e4e0;
+	--line-strong: #cfcfca;
+	--fg: #18181b;
+	--muted: #5f5f68;
+	--faint: #85858e;
+	--accent: #d93a1f;
+	--accent-ink: #ffffff;
+	--accent-soft: rgb(217 58 31 / 0.1);
+	--ok: #1d7a3a;
+	--code-bg: #f4f4f2;
+	--code-bar: #ecece9;
+	--nav-bg: rgb(251 251 250 / 0.85);
+
+	--syn-fg: #1f1f23;
+	--syn-comment: #8a8a93;
+	--syn-keyword: #c7361f;
+	--syn-type: #0b6bb3;
+	--syn-number: #9a5a00;
+	--syn-string: #1d7a3a;
+	--syn-fn: #7a4a12;
+	--syn-attribute: #b4560c;
+	--syn-domain: #0f7d72;
+	--syn-operator: #6b6b73;
+
+	color-scheme: light;
+}

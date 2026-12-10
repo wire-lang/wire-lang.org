@@ -1,0 +1,32 @@
+use std::cdc::AsyncFifo;
+use std::stream::Stream;
+
+domain Fast {
+    clock: fclk,
+    reset: frst sync high,
+    period_ps: 5_000,
+}
+
+/// Offers 0, 1, 2, ... in domain `D`.
+module Source<domain D>() -> (out: out Stream<u<8>>) @D {
+    reg n: u<8> = 0;
+    out.valid = true;
+    out.data = n;
+    n.next = if out.ready { n +% 1 } else { n };
+}
+
+/// Takes every word in domain `D` and asserts that they arrive in order.
+module Sink<domain D>(src: in Stream<u<8>>) -> (got: out u<8>) @D {
+    reg n: u<8> = 0;
+    src.ready = true;
+    assert !src.valid || src.data == n, "the words arrive in order";
+    n.next = if src.valid { n +% 1 } else { n };
+    got = n;
+}
+
+#[test(cycles = 200)]
+module crosses_in_order() {
+    let source = Source::<Sys>();
+    let sink = Sink::<Fast>(AsyncFifo::<_, 4, Sys, Fast>(source));
+    cover sink.got == 20;
+}

@@ -1,0 +1,3 @@
+module Avg(a: in u<8>, b: in u<8>) -> (avg: out u<8>) {
+    avg = ((a + b) >> 1).trunc();
+}

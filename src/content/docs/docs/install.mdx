@@ -1,0 +1,159 @@
+---
+title: Install
+description: Install the wire executable on macOS or Linux with the install script, Homebrew, mise or a release archive, and add shell completion, Verilator and Pono.
+---
+
+import Session from '../../../components/Session.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { version } from '../../../lib/wire';
+
+`wire` is one executable, and the standard library is inside it. Checking, simulating, testing, formatting and emitting Verilog need nothing else. This page installs Wire {version}.
+
+## Platforms
+
+| Platform | Release target |
+| --- | --- |
+| macOS 11 or later on Apple silicon | `aarch64-apple-darwin` |
+| macOS 11 or later on Intel | `x86_64-apple-darwin` |
+| Linux on x86-64, statically linked | `x86_64-unknown-linux-musl` |
+| Linux on 64-bit Arm, statically linked | `aarch64-unknown-linux-musl` |
+
+The macOS executables are signed with a Developer ID and notarized. There is no Windows build.
+
+## Install wire
+
+<Tabs syncKey="install">
+<TabItem label="Install script">
+
+```sh
+curl -fsSL https://github.com/wire-lang/wire/releases/latest/download/install.sh | sh
+```
+
+The script runs in any POSIX shell and needs `curl`, `tar`, and `sha256sum` or `shasum`. It does this:
+
+- It picks the archive for your machine. On Apple silicon it picks the Arm build, even in a shell that runs under Rosetta.
+- It downloads the archive and `SHA256SUMS` from the same release, and stops with an error if the archive's sum does not match.
+- It runs the new `wire --version` before it replaces any `wire` already in the directory. A failed run leaves the old one as it was.
+- It installs into `~/.local/bin`, and creates that directory if it does not exist.
+- It changes no shell configuration. If the directory is not on your `PATH`, it prints the command that adds it for your shell. If another `wire` comes earlier on `PATH`, it warns and names it.
+
+Two environment variables change what it does:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `WIRE_INSTALL_DIR` | `~/.local/bin` | the directory to install into |
+| `WIRE_VERSION` | the latest release | the release to install, without the `v`, as in `0.4.0` |
+
+Set them on `sh`, not on `curl`:
+
+```sh
+curl -fsSL https://github.com/wire-lang/wire/releases/latest/download/install.sh | WIRE_INSTALL_DIR=/opt/wire/bin sh
+```
+
+</TabItem>
+<TabItem label="Homebrew">
+
+```sh
+brew install wire-lang/tap/wire
+```
+
+Always name the tap. `brew install wire` on its own installs an unrelated app of the same name.
+
+The formula installs the release archive for macOS or Linux, on Arm or Intel, and installs completion scripts for bash, zsh and fish. Each stable release updates the formula.
+
+</TabItem>
+<TabItem label="mise">
+
+```sh
+mise use -g packslip:wire-lang/wire
+```
+
+- This needs [mise](https://mise.jdx.dev) 2026.9.2 or later. `mise self-update` updates an older one.
+- mise installs a release only if a GitHub Actions workflow of `wire-lang/wire` signed it, and only if the archive matches the digest in the signed manifest.
+- mise holds back a release for its first 24 hours. From mise 2026.9.10 on, naming the version installs it at once: <code>mise use -g packslip:wire-lang/wire@{version}</code>.
+- `mise use -g github:wire-lang/wire` installs the same releases with mise's GitHub backend, which checks the archive against `SHA256SUMS` and its build attestation.
+
+</TabItem>
+<TabItem label="Release archive">
+
+Each [release](https://github.com/wire-lang/wire/releases) has one archive per platform, `wire-<target>.tar.gz`, and a `SHA256SUMS` file that lists their sums. An archive holds one directory, `wire-<target>`, with the executable `wire` and the two license files.
+
+On Linux on x86-64:
+
+```sh
+curl -fsSLO https://github.com/wire-lang/wire/releases/latest/download/wire-x86_64-unknown-linux-musl.tar.gz
+curl -fsSLO https://github.com/wire-lang/wire/releases/latest/download/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+tar -xzf wire-x86_64-unknown-linux-musl.tar.gz
+mv wire-x86_64-unknown-linux-musl/wire ~/.local/bin/
+```
+
+On macOS, check the sum with `shasum -a 256 -c --ignore-missing SHA256SUMS`, and use the `apple-darwin` archive for your machine.
+
+Each archive also has a GitHub build provenance attestation. With the GitHub CLI, check it with:
+
+```sh
+gh attestation verify wire-x86_64-unknown-linux-musl.tar.gz --repo wire-lang/wire
+```
+
+</TabItem>
+</Tabs>
+
+Then check that your shell finds it:
+
+<Session commands={['wire version']} />
+
+## Shell completion
+
+Homebrew installs completion for bash, zsh and fish. With any other method, write the script for your shell once:
+
+```sh
+wire completions fish > ~/.config/fish/completions/wire.fish
+wire completions zsh > ~/.zfunc/_wire  # with ~/.zfunc added to fpath before compinit runs
+wire completions bash > ~/.local/share/bash-completion/completions/wire
+```
+
+The script asks the `wire` on your `PATH` for the candidates each time you press Tab, so it never needs writing again after an update. It completes commands, options, `.wire` files after `--file`, directories, and the target names of the spool for `--target`. bash needs version 4.4 or later, with bash-completion.
+
+## Update
+
+| Installed with | Update with |
+| --- | --- |
+| the install script | run the install script again |
+| Homebrew | `brew upgrade wire-lang/tap/wire` |
+| mise | `mise upgrade packslip:wire-lang/wire` |
+| a release archive | download the new archive and replace `wire` |
+
+The [changelog](/docs/changelog/) lists what each release changes. A release that breaks existing code says so there.
+
+## Uninstall
+
+| Installed with | Uninstall with |
+| --- | --- |
+| the install script | `rm ~/.local/bin/wire`, or the `wire` in your `WIRE_INSTALL_DIR` |
+| Homebrew | `brew uninstall wire-lang/tap/wire` |
+| mise | `mise unuse -g packslip:wire-lang/wire` |
+| a release archive | delete the `wire` you moved onto your `PATH` |
+
+The install script edits no shell configuration, so there is none to undo. Delete any completion script you wrote yourself.
+
+## Optional tools
+
+Two commands run a tool that does not come with `wire`. `wire` looks for each on your `PATH` when the command runs.
+
+| Command | Needs |
+| --- | --- |
+| `wire test --verilator` | [Verilator](https://verilator.org) 5. It runs each test again, in Verilator, on the emitted Verilog. |
+| `wire formal` | [Pono](https://github.com/stanford-centaur/pono), the model checker that checks your assertions. |
+
+Both are in the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build), a prebuilt bundle of open-source hardware tools. Everything else, `wire test` without `--verilator` included, works without them.
+
+## Editors
+
+`wire lsp` is the language server: errors as you type, the type, width and clock domain of a signal on hover, go to definition, references, completion and formatting.
+
+- For Zed, the [zed-wire](https://github.com/wire-lang/zed-wire) extension highlights Wire and starts `wire lsp`. With no `wire` on the project's `PATH`, it downloads the latest release.
+- For Neovim 0.11 or later, the [wire.nvim](https://github.com/wire-lang/wire.nvim) plugin adds highlighting, folds, indentation, text objects and the language server configuration. It uses the `wire` on your `PATH`.
+- In other editors, run `wire lsp` as the language server for `.wire` files. It speaks over standard input and output. The tree-sitter grammar is [tree-sitter-wire](https://github.com/wire-lang/tree-sitter-wire).
+
+Next: the [quickstart](/docs/quickstart/).

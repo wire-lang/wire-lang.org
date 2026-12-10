@@ -1,0 +1,16 @@
+enum Op {
+    Add,
+    Sub,
+    And,
+    Or,
+}
+
+module Alu(op: in Op, a: in u<8>, b: in u<8>) -> (y: out u<8>, zero: out bool) {
+    y = match op {
+        Op::Add => a +% b,
+        Op::Sub => a -% b,
+        Op::And => a & b,
+        Op::Or => a | b,
+    };
+    zero = y == 0;
+}

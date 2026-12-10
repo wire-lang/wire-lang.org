@@ -1,0 +1,10 @@
+domain Core {
+    clock: clk,
+    reset: rst_n async low,
+}
+
+module Reg(d: in u<8>) -> (q: out u<8>) @Core {
+    reg r: u<8> = 0;
+    r.next = d;
+    q = r;
+}

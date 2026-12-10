@@ -1,0 +1,5 @@
+use std::stream::{Fifo, Stream};
+
+module Top(src: in Stream<u<8>>) -> (dst: out Stream<u<8>>) {
+    dst <> Fifo::<_, 16>(src);
+}

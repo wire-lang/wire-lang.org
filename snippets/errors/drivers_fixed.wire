@@ -1,0 +1,3 @@
+module Status(busy: in bool, fault: in bool) -> (led: out bool) {
+    led = busy || fault;
+}

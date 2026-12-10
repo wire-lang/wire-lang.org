@@ -1,0 +1,9 @@
+module Hold(en: in bool, d: in u<8>) -> (q: out u<8>) {
+    reg held: u<8> = 0;
+    comb {
+        if en {
+            held.next = d;
+        }
+    }
+    q = held;
+}

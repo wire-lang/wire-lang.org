@@ -1,0 +1,8 @@
+/// Two LEDs, one at half the rate of the other.
+#[top]
+module Top() -> (fast: out bool, slow: out bool) {
+    let fast_blink = blink::Blink::<24>();
+    let slow_blink = blink::Blink::<25>();
+    fast = fast_blink.led;
+    slow = slow_blink.led;
+}

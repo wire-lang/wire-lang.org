@@ -1,0 +1,9 @@
+pub interface Stream<T> {
+    valid: out bool,
+    ready: in bool,
+    data: out T,
+}
+
+module Pass(src: in Stream<u<8>>) -> (dst: out Stream<u<8>>) {
+    dst <> src;
+}

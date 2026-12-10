@@ -1,0 +1,399 @@
+---
+title: Wire for Verilog users
+description: The Verilog you write today, mapped to Wire one construct at a time, with the Verilog that wire verilog emits for it.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+
+This page maps the Verilog you write today to Wire, one construct at a time. Every Wire file on it is compiled when the site is built, and every output is from a real run of `wire`. The hand-written Verilog passes `verilator --lint-only -Wall`, and so does everything `wire verilog` emits.
+
+## A module
+
+<div class="pair">
+<div>
+<Snippet file="verilog/gate.wire" />
+</div>
+<div>
+<Snippet file="verilog/gate.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- Inputs come first, and outputs after `->`. A port is `name: direction type`. The direction may be left out: `in` in the first list, `out` in the second.
+- `let` names a value, like a `wire` with an initializer.
+- `if` is an expression. It replaces `?:`.
+- A module body is a set of equations, and their order means nothing.
+- There is no `assign`, and no choice between `wire` and `reg`. In Wire, `reg` always means a register.
+
+## Types
+
+| Verilog | Wire |
+| --- | --- |
+| `wire` | `bool` |
+| `wire [7:0]` | `u<8>` |
+| `wire signed [7:0]` | `s<8>` |
+| `wire [7:0] x [0:3]` | `[u<8>; 4]` |
+| `struct packed` | `struct` |
+| `typedef enum` | `enum`, whose variants may carry data |
+| an index into ten entries | `Index<10>`, 4 bits wide, which cannot hold 10 or more |
+
+- `bool` and `u<1>` are different types. `c as u<1>` turns a `bool` into a vector, and `a[0]` reads a bit as a `bool`.
+- Nothing converts implicitly. Width, signedness and clock domain are part of every type.
+- A struct port is one vector in the emitted Verilog, with the first field in the high bits. A `Pixel` with three `u<8>` fields `r`, `g` and `b` is `input wire [23:0] p`, and `p.r` is `p[23:16]`.
+
+## Literals
+
+| Verilog | Wire |
+| --- | --- |
+| `8'd1` | `1` |
+| `8'hff` | `0xff` |
+| `4'b1010` | `0b1010` |
+| `16'h00ff` | `0x00ff` |
+
+- A literal takes its type from where it is used, and its value must fit. In `count +% 1`, the `1` has the type of `count`.
+- Where nothing gives it a type, a binary, octal or hex literal has the width you wrote: `0b0000` is 4 bits and `0x0f` is 8. This shows up in a concatenation: `a ++ 0x3` appends four bits.
+- A decimal literal that nothing gives a type is an error:
+
+<Snippet file="verilog/unsized.wire" run="check" error="UnsizedValue" />
+
+## Operators
+
+| Verilog | Wire |
+| --- | --- |
+| `a + b`, at the width of its context | `a + b`, one bit wider than its operands |
+| the same, when you want it to wrap | `a +% b`, `a -% b`, `a *% b` |
+| `a - b` | `a - b`, signed and one bit wider |
+| `a * b` | `a * b`, as wide as both operands together |
+| `{a, b}` | `a ++ b` |
+| `{8{x}}` | `[x; 8].bits()` |
+| `a[7:4]`, `a[0]` | `a[7:4]`, `a[0]` |
+| `&a`, `\|a`, `^a` | `a.all()`, `a.any()`, `a.parity()` |
+| `~a`, `!a` | `!a`, bitwise on `u` and `s`, logical on `bool` |
+| `x >>> 2` | `x >> 2`, arithmetic when `x` is an `s` |
+| implicit zero or sign extension | `a as u<12>`, `x as s<12>` |
+| implicit truncation | `a.trunc::<4>()`, or `a.trunc()` where the context gives the width |
+| `$unsigned(x)` | `x.bits()` |
+| `$signed(a)` | `S8::from_bits(a)`, after `type S8 = s<8>;` |
+| `c ? a : b` | `if c { a } else { b }` |
+
+- `+`, `-` and `*` cannot overflow, since the result has room for every value. Dropping bits is always written out.
+- `as` only widens. It never changes a value, so `a as u<4>` on a `u<8>` is an `InvalidCast` error.
+- Signed and unsigned operands do not mix. Convert one side with `as`:
+
+<Snippet file="verilog/signedness.wire" run="check" error="SignednessMismatch" />
+
+## Registers
+
+<div class="pair">
+<div>
+<Snippet file="verilog/Reg.v" />
+</div>
+<div>
+<Snippet file="verilog/reg.wire" />
+</div>
+</div>
+
+- `reg r: u<8> = 0;` declares a register with the reset value 0. `r` reads its current value, and `r.next` is what it loads at the next clock edge.
+- Clock and reset are not written. They come from the module's clock domain. The default domain, `Sys`, has the clock `clk`, a synchronous active-high reset `rst`, the rising edge and a 10 ns period.
+- `r.next` has one driver. In a `comb` block, a register that a path does not assign holds its value, which reads like the Verilog:
+
+<Snippet file="verilog/reg_comb.wire" />
+
+Both Wire versions emit the same Verilog:
+
+<Snippet file="verilog/reg.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+
+The `initial` line comes from the domain's `init: defined`, the default: registers start at their reset value at power-on, as on an FPGA.
+
+A register without a reset value ignores reset. A module gets a reset port only where one of its registers needs the reset:
+
+<div class="pair">
+<div>
+<Snippet file="verilog/reg_noreset.wire" />
+</div>
+<div>
+<Snippet file="verilog/reg_noreset.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+### Another clock, edge or reset
+
+A `domain` names a clock and says how its reset behaves. `@Core` after the signature makes it the module's default:
+
+<div class="pair">
+<div>
+<Snippet file="verilog/reg_async.wire" />
+</div>
+<div>
+<Snippet file="verilog/reg_async.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- `edge: falling` clocks on the falling edge, and `reset: none` is a domain without a reset.
+- `init: unknown` leaves registers undefined until reset, and drops the `initial` lines.
+
+## Combinational logic
+
+An `always @(*)` with a `case` becomes a `match` expression. The emitted Verilog has the `case` back:
+
+<div class="pair">
+<div>
+<Snippet file="verilog/alu.wire" />
+</div>
+<div>
+<Snippet file="verilog/alu.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- `enum Op` replaces the `localparam` list. The emitted Verilog names the variants with `localparam`s.
+- A `match` must cover every variant. A variant you add later makes each `match` without an arm for it a `NonExhaustiveMatch` error.
+
+### `comb` blocks
+
+Logic that is easier to write as steps goes in a `comb` block. It is the one place where statements run in order, as blocking assignments do, and where `if` and `match` statements may test signals. A `for` loop is unrolled at compile time:
+
+<div class="pair">
+<div>
+<Snippet file="verilog/Pop.v" />
+</div>
+<div>
+<Snippet file="verilog/pop.wire" run="sim --cycles 1 --set a=181" />
+</div>
+</div>
+
+Every output a `comb` block assigns must be assigned on every path. The `always @(*)` that infers a latch in Verilog does not compile:
+
+<Snippet file="verilog/latch.wire" run="check" error="IncompleteAssignment" />
+
+## `case` and `casez`
+
+<div class="pair">
+<div>
+<Snippet file="verilog/Prio.v" />
+</div>
+<div>
+<Snippet file="verilog/prio.wire" run="sim --cycles 1 --set req=12" />
+</div>
+</div>
+
+- `match` is an expression here, so `grant` needs no `always` block and no `reg`.
+- A `?` digit in a binary, octal or hex pattern is don't-care, as in `casez`.
+- The first arm that matches wins. There is no `parallel_case`.
+- A `match` covers every value. There is no `full_case`, and no forgotten `default`.
+- For `default: y = 8'bx;`, write `_ => dontcare`. It emits `{8{1'bx}}`, and in simulation it is poison, an undefined value.
+
+## State machines
+
+<div class="pair">
+<div>
+<Snippet file="verilog/Fsm.v" />
+</div>
+<div>
+<Snippet file="verilog/fsm.wire" />
+</div>
+</div>
+
+- One block replaces the usual two. A `.next` that a path does not assign holds the register's value, so there is no `next = state;` line.
+- There is no `default` arm. The three arms cover every `State`.
+- `#[encoding(one_hot)]` or `#[encoding(gray)]` on the enum changes the encoding and leaves the logic alone.
+- [`std::fsm`](/docs/reference/std/fsm/) builds Mealy and Moore machines from a step function.
+
+## Parameters and `generate`
+
+<div class="pair">
+<div>
+<Snippet file="verilog/Shift.v" />
+</div>
+<div>
+<Snippet file="verilog/shift.wire" />
+</div>
+</div>
+
+| Verilog | Wire |
+| --- | --- |
+| `parameter N = 3` | `<const N: uint = 3>` |
+| `localparam DEPTH = 16;` | `const DEPTH: uint = 16;` |
+| `$clog2(DEPTH)` | `clog2(DEPTH)` |
+| `genvar` and `generate for` | `for i in 0..N { }` |
+| `generate if` | `if N == 0 { } else { }` |
+| `Shift #(.N(3)) u (...)` | `Shift::<3>(d)` |
+
+- A parameter can also be a type, `<T>`, or a clock domain, `<domain D>`.
+- A `reg` inside a `for` is one register per iteration.
+- An argument you leave out is inferred from the connections, or takes its default. `Shift::<3>(d)` takes `W = 8` from the default.
+- Each set of arguments is its own Verilog module, named after them. The top module keeps its name:
+
+<Snippet file="verilog/shift.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+
+## Instances
+
+<div class="pair">
+<div>
+<Snippet file="verilog/counters.wire" />
+</div>
+<div>
+<Snippet file="verilog/counters.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- Calling a module instantiates it. Inputs are arguments, by name or by position, and outputs are fields of the instance.
+- Clock and reset are connected for you.
+- Every input must be connected, and each argument must have exactly the port's type.
+- An instance of a module with one output can stand for that output: `q = Shift::<3>(d);`.
+- An instance keeps the name of its `let` in the Verilog, and an output you don't read is left unconnected.
+
+## Functions
+
+<div class="pair">
+<div>
+<Snippet file="verilog/max3.wire" />
+</div>
+<div>
+<Snippet file="verilog/max3.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- A function is combinational logic, inlined at each call. It holds no state, so it declares no `reg` and instantiates no module.
+- A function whose parameters and result are all compile-time values runs in the compiler. `clog2` is one.
+
+## Memories
+
+<div class="pair">
+<div>
+<Snippet file="verilog/Ram.v" />
+</div>
+<div>
+<Snippet file="verilog/ram.wire" />
+</div>
+</div>
+
+- `mem` declares a memory, and each `read` or `write` call is a port.
+- A read is synchronous unless you say otherwise: the address is sampled at the clock edge. `#[read(async)]` makes it combinational.
+- A `write` in a `comb` block happens on the paths that reach it, so the `if` is the write enable.
+- A read of an address written at the same edge returns the old word. `#[read_during_write(new)]` returns the new one.
+- `$readmemh` becomes `#[init_file("font.hex")]`. Short contents go inline: `mem lut: [u<8>; 4] = [1, 2, 4, 8];`. The emitted Verilog writes the contents in an `initial` block.
+- A memory never resets.
+
+## Interfaces
+
+A SystemVerilog `interface` with modports becomes an `interface` whose fields have directions. [`std::stream::Stream`](/docs/reference/std/stream/) is declared like this:
+
+<Snippet file="verilog/stream_decl.wire" lines="1-5" untitled />
+
+- Directions are written from the sender's side. A module that takes the interface as an input sees them flipped, so `DropZeros` below reads `src.valid` and drives `src.ready`.
+- In the emitted Verilog, an interface port is one port per field: `src_valid`, `src_ready`, `src_data`.
+
+<div class="pair">
+<div>
+<Snippet file="verilog/stream.wire" />
+</div>
+<div>
+<Snippet file="verilog/stream.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+`<>` connects two ends, each field in its own direction. This puts a 16-word FIFO between a module's input and output streams:
+
+<Snippet file="verilog/fifo.wire" />
+
+## Clock domains and crossings
+
+Each clock is a `domain`. `@Fast` after a type puts a port or a register in that domain, and the domain's clock and reset become ports of every module that needs them:
+
+<div class="pair">
+<div>
+<Snippet file="verilog/clocks.wire" run="sim --cycles 6 --set button=1" />
+</div>
+<div>
+<Snippet file="verilog/clocks.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+- Every signal has a clock domain. Using a value of one domain in another is a `DomainMismatch` error.
+- A crossing is legal only at a register inside a module marked `#[crossing]`. [`std::cdc`](/docs/reference/std/cdc/) has `Sync2`, `SyncBits`, `PulseSync`, `GrayCount` and `AsyncFifo`.
+- `wire sim` runs every clock at its domain's `period_ps`. `Fast` has a 5 ns period, so it has two edges for each one of `Sys`.
+
+Without the synchronizer, the design does not compile:
+
+<Snippet file="verilog/clocks_error.wire" lines="7-11" run="check" error="DomainMismatch" />
+
+## Assertions
+
+| SystemVerilog | Wire |
+| --- | --- |
+| `assert property (@(posedge clk) disable iff (rst) a);` | `assert a;` |
+| `req \|=> ack` | `assert !past(req) \|\| ack;` |
+| `$past(x, 2)` | `past::<2>(x)` |
+| `$rose(x)`, `$fell(x)`, `$stable(x)` | `rose(x)`, `fell(x)`, `stable(x)` |
+| `assume property (...)`, `cover property (...)` | `assume c;`, `cover c;` |
+
+<Snippet file="verilog/handshake.wire" />
+
+- An assertion is checked at every clock edge of its domain while the reset is deasserted.
+- There are no sequences. Write the condition with `past`.
+- `wire sim` and `wire test` check the assertions as they run. `wire formal` searches for an input sequence that breaks one.
+
+<div class="pair">
+<div>
+<Snippet file="verilog/level.wire" run="formal" error="AssertionFailed" />
+</div>
+<div>
+<Snippet file="verilog/level.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+</div>
+</div>
+
+The counterexample pops the empty counter, so `n` wraps to 3, and then pushes. In the emitted Verilog, assertions are `$error` calls inside `` `ifndef SYNTHESIS ``.
+
+## Testbenches
+
+<Snippet file="verilog/counter_test.wire" run="test" />
+
+- A test is a module without ports, marked `#[test(cycles = N)]`. It instantiates the design, drives it with `stimuli`, and checks it with `expect` or `assert`. See [`std::test`](/docs/reference/std/test/).
+- `wire test` holds each reset for one cycle, then runs the test's cycles. `stimuli` gives the first value at the first edge after reset, and `expect` checks one value per edge.
+- There are no `initial` blocks and no `#10` delays. A test is clocked hardware, like the design.
+- `wire test --verilator` also writes each test as a Verilog testbench and runs it in Verilator, against the emitted Verilog.
+- A testbench you already have still works. The emitted `Counter` is a Verilog-2005 module with `clk`, `rst`, `en` and `count` ports.
+
+## Extern modules
+
+Existing Verilog and vendor primitives come in as extern modules. An extern module is a typed signature with no body, and the emitted Verilog instantiates it by its Verilog name:
+
+<div class="pair">
+<div>
+<Snippet file="verilog/dsp_mul.v" />
+</div>
+<div>
+<Snippet file="verilog/mul.wire" />
+</div>
+</div>
+
+<Snippet file="verilog/mul.wire" run="verilog --out -" outputOnly outputLang="verilog" />
+
+- `#[name("dsp_mul")]` is the Verilog module it stands for, and `#[params(...)]` its parameter overrides.
+- A port of type `clock` takes no argument. It is connected to the clock of its domain.
+- `#[sim(MulModel)]` names a Wire module that stands for it in `wire sim`, `wire test` and `wire formal`. Simulating an extern module without a model is a `MissingSimModel` error.
+- The emitted modules start with `` `timescale 1ns / 1ns ``. Verilog you write next to them needs a `` `timescale `` line too.
+
+<Snippet file="verilog/mul.wire" run="sim --cycles 3 --set a=300 --set b=7" outputOnly />
+
+The model's register has no reset value, so `p` is undefined, printed `x`, until the first edge.
+
+## What has no counterpart
+
+| Verilog | In Wire |
+| --- | --- |
+| sensitivity lists | None. Equations and `comb` blocks have no list to get wrong. |
+| `=` and `<=` | None. `.next` is the only way to load a register. |
+| `#` delays, `initial`, `forever` | None. Simulation is cycle-based. Reset values and memory contents do the work of `initial`. |
+| X and Z | No four-state values. An undefined value is poison, and `dontcare` asks for one. |
+| latches | They cannot be written. |
+| tristates | `inout` exists only on top-level ports and on extern module ports. |
+| `` `define ``, `` `include `` | `const`, `fn`, and `use` between files. |
+
+## What Wire adds
+
+- A `pipeline` marks register stages with `stage;`, and a value from an earlier stage is delayed until it lines up.
+- An enum variant can have fields, and `match` takes them apart.
+- Modules take types and clock domains as parameters, so one FIFO serves every element type in every domain.
+- Modules take functions as parameters. [`std::fsm::Mealy`](/docs/reference/std/fsm/) builds a state machine from a step function.
+
+[Examples](/docs/examples/) has complete designs that use them, and [Using Wire in your flow](/docs/flow/) covers the emitted Verilog in more detail.

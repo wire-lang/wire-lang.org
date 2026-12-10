@@ -1,0 +1,493 @@
+---
+// The playground: wire, compiled to WebAssembly, runs in the browser on one
+// file. public/wire.wasm comes from `bun run wasm`. One per page.
+import { existsSync, readFileSync } from 'node:fs';
+import { inline } from '../lib/markdown';
+import { readSnippet, runSnippet, version } from '../lib/wire';
+
+interface Props {
+	/** `split` puts the source and the output side by side, `stack` one above the other. */
+	layout?: 'split' | 'stack';
+}
+
+const { layout = 'split' } = Astro.props;
+
+if (!existsSync('public/wire.wasm') || !existsSync('public/wire.json')) {
+	throw new Error('public/wire.wasm is missing. Run `bun run wasm` to build it.');
+}
+const built = JSON.parse(readFileSync('public/wire.json', 'utf8')).version;
+if (built !== version) {
+	throw new Error(`public/wire.wasm is wire ${built}, but the site documents wire ${version}. Run \`bun run wasm\`.`);
+}
+
+// Each example is run here with the native wire, so a broken one fails the
+// build, and the page shows its output before the browser has run anything.
+// `sim` is what Simulate runs on an example whose inputs need setting, and
+// `expect` says why an example that fails is meant to.
+const examples = [
+	{ name: 'counter.wire', file: 'play/counter.wire', command: 'sim --cycles 20 --set en=1', sim: 'sim --cycles 20 --set en=1' },
+	{ name: 'traffic.wire', file: 'play/traffic.wire', command: 'verilog --out -', sim: 'sim --cycles 12 --set tick=1' },
+	{ name: 'test.wire', file: 'play/test.wire', command: 'test', sim: 'sim --cycles 20 --set en=1' },
+	{
+		name: 'lost-carry.wire',
+		file: 'play/lost-carry.wire',
+		command: 'check',
+		error: 'TypeMismatch',
+		expect:
+			'This one fails on purpose. Verilog sizes `a + b` to 8 bits and drops the carry, but in Wire the sum is a `u<9>`. Change line 2 to `avg = ((a + b) >> 1).trunc();` and check again.',
+	},
+	{
+		name: 'clock-crossing.wire',
+		file: 'play/clock-crossing.wire',
+		command: 'check',
+		error: 'DomainMismatch',
+		expect:
+			'This one fails on purpose. `pressed` is in the default domain, `Sys`, and `q` samples it in `Fast` with no synchronizer. Replace lines 7 to 9 with `seen = std::cdc::Sync2(pressed);` and check again.',
+	},
+].map((example) => {
+	const run = runSnippet(example.file, example.command, { error: example.error });
+	return {
+		name: example.name,
+		source: readSnippet(example.file),
+		command: example.command,
+		sim: example.sim,
+		expect: example.expect && inline(example.expect),
+		output: run.output,
+		failed: run.status !== 0,
+	};
+});
+
+const actions = [
+	{ label: 'check', command: 'check' },
+	{ label: 'sim', command: 'sim --cycles 12' },
+	{ label: 'test', command: 'test' },
+	{ label: 'verilog', command: 'verilog --out -' },
+	{ label: 'fmt', command: 'fmt' },
+];
+---
+
+<div class="ide" data-layout={layout}>
+	<div class="ide__bar">
+		<label class="ide__example">
+			<span class="sr-only">Example</span>
+			<select id="example"></select>
+		</label>
+		<span class="ide__actions">
+			{actions.map((action) => <button type="button" data-command={action.command}>{action.label}</button>)}
+		</span>
+		<button type="button" id="share" class="ide__share">share</button>
+	</div>
+	<div class="ide__panes">
+		<div class="ide__pane">
+			<div class="editor">
+				<pre class="editor__gutter" id="source-ln" aria-hidden="true"></pre>
+				<pre class="editor__hl" aria-hidden="true"><code id="source-hl"></code></pre>
+				<textarea id="source" aria-label="main.wire" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+			</div>
+		</div>
+		<div class="ide__pane ide__pane--out">
+			<form id="command-line" class="ide__cmd">
+				<span class="ide__prompt">$ wire</span>
+				<input id="command" aria-label="wire arguments" spellcheck="false" autocomplete="off" />
+				<span class="ide__file">--file main.wire</span>
+				<button type="submit" aria-label="Run">run</button>
+			</form>
+			<p class="ide__note" id="note" hidden></p>
+			<div class="ide__out">
+				<div class="ide__views" id="views" hidden>
+					<button type="button" data-view="wave" aria-pressed="true">wave</button>
+					<button type="button" data-view="text" aria-pressed="false">text</button>
+				</div>
+				<div id="wave" class="ide__wave" hidden></div>
+				<pre id="output" aria-live="polite"></pre>
+			</div>
+		</div>
+	</div>
+	<p class="ide__hint">
+		wire {version} in WebAssembly, in your browser. <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs. Set
+		inputs with <code>--set name=value</code>.
+	</p>
+</div>
+
+<script type="application/json" id="examples" set:html={JSON.stringify(examples).replace(/</g, '\\u003c')} />
+<script>
+	import '../play/client.ts';
+</script>
+
+<style>
+	.ide {
+		--pane-h: 30rem;
+		border: 1px solid var(--line-strong);
+		border-radius: 10px;
+		background: var(--code-bg);
+		overflow: hidden;
+		box-shadow: 0 30px 80px -40px rgb(0 0 0 / 0.7);
+	}
+	.ide[data-layout='stack'] {
+		--pane-h: auto;
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	button,
+	select,
+	input {
+		font: inherit;
+		color: inherit;
+	}
+	.ide__bar {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem 0.75rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--code-bar);
+		border-bottom: 1px solid var(--line);
+		font: 0.8125rem / 1.4 var(--mono);
+	}
+	.ide__example select {
+		appearance: none;
+		padding: 0.3rem 1.6rem 0.3rem 0.6rem;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		background: var(--bg-raised)
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E")
+			no-repeat right 0.55rem center;
+		cursor: pointer;
+	}
+	.ide__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin-inline-end: auto;
+	}
+	.ide__actions button,
+	.ide__share,
+	.ide__views button,
+	.ide__cmd button {
+		padding: 0.3rem 0.6rem;
+		border: 1px solid transparent;
+		border-radius: 5px;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			color 120ms,
+			background-color 120ms,
+			border-color 120ms;
+	}
+	.ide__actions button:hover,
+	.ide__share:hover,
+	.ide__views button:hover {
+		color: var(--fg);
+		background: var(--bg-hover);
+	}
+	.ide__actions [aria-current='true'] {
+		color: var(--fg);
+		border-color: var(--line-strong);
+		background: var(--bg-raised);
+	}
+	.ide__panes {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+	.ide[data-layout='stack'] .ide__panes {
+		grid-template-columns: 1fr;
+	}
+	.ide__pane {
+		position: relative;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.ide__pane--out {
+		border-left: 1px solid var(--line);
+		background: color-mix(in srgb, var(--code-bg) 60%, var(--bg));
+	}
+	.ide[data-layout='stack'] .ide__pane--out {
+		border-left: 0;
+		border-top: 1px solid var(--line);
+	}
+
+	/* The source: line numbers, and a transparent textarea over its highlighted copy. */
+	.editor {
+		position: relative;
+		height: var(--pane-h);
+		min-height: 10rem;
+	}
+	.ide[data-layout='stack'] .editor {
+		height: 13.75rem;
+	}
+	/* Beside the hero's text the editor is narrower, so its code is set a little smaller. */
+	.ide[data-layout='stack'] .editor > * {
+		font-size: 0.78rem;
+	}
+	.editor__gutter {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 2.25rem;
+		margin: 0;
+		padding: 1rem 0 3rem 0;
+		overflow: hidden;
+		font: 0.8125rem / 1.65 var(--mono);
+		text-align: right;
+		color: var(--faint);
+		opacity: 0.6;
+		user-select: none;
+	}
+	.editor__gutter :global(.is-current) {
+		color: var(--fg);
+	}
+	.editor__hl,
+	.editor textarea {
+		position: absolute;
+		inset: 0 0 0 2.25rem;
+		margin: 0;
+		padding: 1rem 1rem 1rem 0.9rem;
+		border: 0;
+		font: 0.8125rem / 1.65 var(--mono);
+		tab-size: 4;
+		white-space: pre;
+		overflow: auto;
+		letter-spacing: 0;
+	}
+	.editor__hl {
+		color: var(--syn-fg);
+		pointer-events: none;
+		scrollbar-width: none;
+	}
+	.editor textarea {
+		color: transparent;
+		caret-color: var(--fg);
+		background: transparent;
+		resize: none;
+		outline: none;
+	}
+	.editor textarea::selection {
+		color: transparent;
+		background: color-mix(in srgb, var(--accent) 30%, transparent);
+	}
+
+	.ide__cmd {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.45rem 0.75rem;
+		border-bottom: 1px solid var(--line);
+		font: 0.8125rem / 1.4 var(--mono);
+		color: var(--faint);
+	}
+	.ide__prompt {
+		color: var(--accent);
+		white-space: nowrap;
+	}
+	.ide__cmd input {
+		flex: 1;
+		min-width: 6rem;
+		padding: 0.25rem 0;
+		border: 0;
+		background: none;
+		color: var(--fg);
+		outline: none;
+	}
+	.ide__file {
+		white-space: nowrap;
+	}
+	.ide__cmd [type='submit'] {
+		color: var(--accent-ink);
+		background: var(--accent);
+		font-weight: 500;
+	}
+	.ide__note {
+		margin: 0;
+		padding: 0.6rem 0.9rem;
+		border-bottom: 1px solid var(--line);
+		border-left: 2px solid var(--syn-number);
+		background: color-mix(in srgb, var(--syn-number) 8%, transparent);
+		font-size: 0.8125rem;
+		line-height: 1.5;
+		color: var(--muted);
+	}
+	.ide__note::before {
+		content: 'expected ';
+		font-family: var(--mono);
+		color: var(--syn-number);
+	}
+	.ide__note[hidden] {
+		display: none;
+	}
+	.ide__note :global(code) {
+		font-size: 0.75rem;
+		color: var(--fg);
+	}
+	.ide__out {
+		position: relative;
+		flex: 1 1 auto;
+		height: calc(var(--pane-h) - 2.5rem);
+	}
+	.ide[data-layout='stack'] .ide__out {
+		height: 13rem;
+	}
+	.ide__views {
+		position: absolute;
+		bottom: 0.6rem;
+		right: 0.75rem;
+		z-index: 1;
+		display: flex;
+		gap: 2px;
+		padding: 2px;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		background: var(--code-bar);
+		font: 0.75rem / 1.2 var(--mono);
+	}
+	.ide__views [data-view] {
+		padding: 0.2rem 0.5rem;
+	}
+	.ide__views [aria-pressed='true'] {
+		color: var(--fg);
+		background: var(--bg-hover);
+	}
+	#output,
+	.ide__wave {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		padding: 1rem 1.1rem;
+		overflow: auto;
+	}
+	#output {
+		font: 0.8125rem / 1.65 var(--mono);
+		color: var(--syn-fg);
+		white-space: pre;
+	}
+	#output[data-status='running'] {
+		color: var(--faint);
+	}
+	.ide__wave {
+		padding: 0.75rem 0.5rem;
+	}
+	#output[hidden],
+	.ide__wave[hidden],
+	.ide__views[hidden] {
+		display: none;
+	}
+	.ide__hint {
+		margin: 0;
+		padding: 0.5rem 0.9rem;
+		border-top: 1px solid var(--line);
+		background: var(--code-bar);
+		font: 0.75rem / 1.5 var(--mono);
+		color: var(--faint);
+	}
+	.ide__hint code,
+	.ide__hint kbd {
+		font: inherit;
+		color: var(--muted);
+		background: none;
+		border: 0;
+		padding: 0;
+	}
+	@media (max-width: 50rem) {
+		.ide__panes {
+			grid-template-columns: 1fr;
+		}
+		.ide__pane--out {
+			border-left: 0;
+			border-top: 1px solid var(--line);
+		}
+		.editor {
+			height: 18rem;
+		}
+		.ide__out {
+			height: 16rem;
+		}
+		.ide__file {
+			display: none;
+		}
+	}
+
+	/* Token colours, for the source, the output and the Verilog. */
+	.ide :global(.t-comment) {
+		color: var(--syn-comment);
+	}
+	.ide :global(.t-keyword) {
+		color: var(--syn-keyword);
+	}
+	.ide :global(.t-type) {
+		color: var(--syn-type);
+	}
+	.ide :global(.t-number) {
+		color: var(--syn-number);
+	}
+	.ide :global(.t-string),
+	.ide :global(.t-ok) {
+		color: var(--syn-string);
+	}
+	.ide :global(.t-fn) {
+		color: var(--syn-fn);
+	}
+	.ide :global(.t-attribute) {
+		color: var(--syn-attribute);
+	}
+	.ide :global(.t-domain) {
+		color: var(--syn-domain);
+	}
+	.ide :global(.t-error) {
+		color: var(--accent);
+		font-weight: 600;
+	}
+
+	/* The waveform. */
+	.ide :global(.wave) {
+		display: block;
+		font: 11.5px var(--mono);
+		animation: trace 900ms cubic-bezier(0.3, 0.6, 0.3, 1) both;
+	}
+	.ide :global(.w-grid) {
+		stroke: var(--line);
+		stroke-dasharray: 2 3;
+	}
+	.ide :global(.w-tick) {
+		fill: var(--faint);
+	}
+	.ide :global(.w-name) {
+		fill: var(--muted);
+	}
+	.ide :global(.w-clk) {
+		fill: none;
+		stroke: var(--faint);
+		stroke-width: 1.25;
+	}
+	.ide :global(.w-bit) {
+		fill: none;
+		stroke: var(--syn-string);
+		stroke-width: 1.5;
+	}
+	.ide :global(.w-bus) {
+		fill: color-mix(in srgb, var(--syn-type) 10%, transparent);
+		stroke: var(--syn-type);
+		stroke-width: 1.25;
+	}
+	.ide :global(.w-value) {
+		fill: var(--fg);
+		text-anchor: middle;
+	}
+	@keyframes trace {
+		from {
+			clip-path: inset(0 100% 0 0);
+		}
+		to {
+			clip-path: inset(0 0 0 0);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ide :global(.wave) {
+			animation: none;
+		}
+	}
+</style>

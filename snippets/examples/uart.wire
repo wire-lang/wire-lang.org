@@ -1,0 +1,74 @@
+use std::test::{expect, stimuli};
+
+enum Phase {
+    Idle,
+    Start,
+    Data,
+    Stop,
+}
+
+/// Sends `data` as one start bit, eight data bits and one stop bit, least
+/// significant bit first. A bit lasts `DIV` clock cycles, and `DIV` is at
+/// least 2. The default is 115200 baud from a 100 MHz clock. `start` is
+/// ignored while `busy`.
+module UartTx<const DIV: uint = 868>(data: in u<8>, start: in bool) -> (
+    tx: out bool,
+    busy: out bool,
+) {
+    reg phase: Phase = Phase::Idle;
+    reg shift: u<8> = 0;
+    reg sent: u<3> = 0;
+    reg tick: u<clog2(DIV)> = 0;
+
+    let bit_done = tick == DIV - 1;
+
+    comb {
+        if phase != Phase::Idle {
+            tick.next = if bit_done { 0 } else { tick +% 1 };
+        }
+        match phase {
+            Phase::Idle => {
+                if start {
+                    shift.next = data;
+                    phase.next = Phase::Start;
+                }
+            }
+            Phase::Start => {
+                if bit_done {
+                    phase.next = Phase::Data;
+                }
+            }
+            Phase::Data => {
+                if bit_done {
+                    shift.next = shift >> 1;
+                    sent.next = sent +% 1;
+                    if sent == 7 {
+                        phase.next = Phase::Stop;
+                    }
+                }
+            }
+            Phase::Stop => {
+                if bit_done {
+                    phase.next = Phase::Idle;
+                }
+            }
+        }
+    }
+
+    tx = match phase {
+        Phase::Idle => true,
+        Phase::Start => false,
+        Phase::Data => shift[0],
+        Phase::Stop => true,
+    };
+    busy = phase != Phase::Idle;
+}
+
+#[test(cycles = 22)]
+module sends_a5() {
+    let start: bool = stimuli([true, false]);
+    let dut = UartTx::<2>(data: 0xa5, start: start);
+    // Idle, the start bit, 1 0 1 0 0 1 0 1, the stop bit, idle. Each bit lasts two cycles.
+    expect(dut.tx as u<1>, [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1]);
+    cover !dut.busy && past(dut.busy);
+}

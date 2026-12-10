@@ -1,0 +1,11 @@
+domain Fast {
+    clock: fclk,
+    reset: frst sync high,
+    period_ps: 5_000,
+}
+
+module Top(button: in bool) -> (seen: out bool @Fast) {
+    reg pressed: bool = false;
+    pressed.next = button;
+    seen = pressed;
+}

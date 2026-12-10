@@ -1,0 +1,11 @@
+pipeline mac(a: u<8>, b: u<8>, acc: u<16>) -> u<17> latency 2 {
+    let p = a * b;
+  stage;
+    let s = p + acc;
+  stage;
+    s
+}
+
+module Top(a: in u<8>, b: in u<8>, acc: in u<16>) -> (y: out u<17>) {
+    y = mac(a, b, acc);
+}

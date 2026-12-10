@@ -1,0 +1,117 @@
+---
+// The navbar of every page, the docs included. The docs header puts the
+// search in the `middle` slot and the theme menu in the `end` slot. Its
+// colours come from page.css on the site pages and docs.css in the docs.
+
+const links = [
+	{ href: '/docs/', label: 'Docs' },
+	{ href: '/docs/examples/', label: 'Examples' },
+	{ href: '/play/', label: 'Playground' },
+	{ href: '/errors/', label: 'What Wire rejects' },
+];
+
+// The current page belongs to the link with the longest matching address.
+const path = Astro.url.pathname;
+const current = links
+	.filter((link) => path.startsWith(link.href))
+	.sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+// In the docs, Starlight's menu button takes the place of the links on narrow screens.
+const docs = Astro.slots.has('middle');
+---
+
+<div class:list={['site-nav', { 'site-nav--docs': docs }]}>
+	<a class="site-nav__brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26" />wire</a>
+	<nav class="site-nav__links" aria-label="Site">
+		{links.map((link) => <a href={link.href} aria-current={link.href === current ? 'page' : undefined}>{link.label}</a>)}
+	</nav>
+	<div class="site-nav__middle"><slot name="middle" /></div>
+	<div class="site-nav__end">
+		<a class="site-nav__github" href="https://github.com/wire-lang/wire">GitHub</a>
+		<slot name="end" />
+		<a class="site-nav__install" href="/docs/install/">Install</a>
+	</div>
+</div>
+
+<style>
+	.site-nav {
+		line-height: 1.5;
+		display: flex;
+		align-items: center;
+		gap: 1.5rem;
+		height: 100%;
+		min-width: 0;
+	}
+	.site-nav__brand {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-shrink: 0;
+		font-family: var(--display);
+		font-size: 1.125rem;
+		font-weight: 600;
+		letter-spacing: -0.04em;
+		color: var(--nav-fg);
+		text-decoration: none;
+	}
+	.site-nav__brand img {
+		border-radius: 6px;
+	}
+	.site-nav__links,
+	.site-nav__end {
+		display: flex;
+		align-items: center;
+		gap: 1.25rem;
+		flex-shrink: 0;
+	}
+	.site-nav__middle {
+		flex: 1;
+		display: flex;
+		justify-content: center;
+		min-width: 0;
+	}
+	.site-nav a:not(.site-nav__brand) {
+		font-family: var(--mono);
+		font-size: 0.8125rem;
+		color: var(--nav-muted);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.site-nav a:not(.site-nav__brand):hover,
+	.site-nav a[aria-current='page'] {
+		color: var(--nav-fg);
+	}
+	.site-nav a[aria-current='page'] {
+		text-decoration: underline;
+		text-decoration-color: var(--accent);
+		text-underline-offset: 0.45em;
+	}
+	.site-nav a.site-nav__install {
+		text-decoration: none;
+		padding: 0.35rem 0.75rem;
+		border-radius: 6px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		font-weight: 500;
+	}
+	.site-nav a.site-nav__install:hover {
+		color: var(--accent-ink);
+		background: color-mix(in srgb, var(--accent) 88%, white);
+	}
+	@media (max-width: 50rem) {
+		.site-nav {
+			gap: 1rem;
+		}
+		.site-nav__links {
+			flex-shrink: 1;
+			gap: 0.9rem;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.site-nav__github,
+		.site-nav__install,
+		.site-nav--docs .site-nav__links {
+			display: none;
+		}
+	}
+</style>

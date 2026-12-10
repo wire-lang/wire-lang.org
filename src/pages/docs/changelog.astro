@@ -1,0 +1,45 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { blocks, inline } from '../../lib/markdown';
+import { fromRelease, version } from '../../lib/wire';
+
+// CHANGELOG.md: a `## [vX](compare-url) (date)` heading per release, `###` sections, `*` items.
+const text = fromRelease('CHANGELOG.md');
+const releases = text
+	.split(/^## /m)
+	.slice(1)
+	.map((section) => {
+		const [heading, ...rest] = section.split('\n');
+		const match = heading.match(/^\[(v[^\]]+)\]\(([^)]+)\) \(([^)]+)\)/);
+		if (!match) throw new Error(`unexpected changelog heading: ${heading}`);
+		const groups = rest
+			.join('\n')
+			.split(/^### /m)
+			.slice(1)
+			.map((group) => {
+				const [title, ...body] = group.split('\n');
+				return { title, html: blocks(body.join('\n')) };
+			});
+		return { version: match[1], url: match[2], date: match[3], groups };
+	});
+const headings = releases.map((release) => ({ depth: 2, slug: release.version, text: release.version }));
+---
+
+<StarlightPage frontmatter={{ title: 'Changelog', description: `Every Wire release up to ${version}, with its changes.` }} headings={headings}>
+	{
+		releases.map((release) => (
+			<section>
+				<h2 id={release.version}>{release.version}</h2>
+				<p>
+					Released {release.date}. <a href={release.url}>The commits</a>.
+				</p>
+				{release.groups.map((group) => (
+					<>
+						<h3 set:html={inline(group.title)} />
+						<Fragment set:html={group.html} />
+					</>
+				))}
+			</section>
+		))
+	}
+</StarlightPage>

@@ -1,0 +1,15 @@
+---
+import Playground from '../components/Playground.astro';
+import Site from '../layouts/Site.astro';
+import { version } from '../lib/wire';
+---
+
+<Site title="Playground" description={`Run Wire ${version} in your browser: check, simulate, test, format and turn a design into Verilog.`} wide>
+	<h1>Playground</h1>
+	<p>
+		Wire {version}, compiled to WebAssembly, running in your browser. Your code stays on this page. <code
+			>wire formal</code
+		> and <code>wire test --verilator</code> need tools that do not run in a browser.
+	</p>
+	<Playground />
+</Site>

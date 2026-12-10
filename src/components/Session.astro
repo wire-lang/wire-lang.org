@@ -1,0 +1,20 @@
+---
+// A terminal session, run while the site builds. See `session` in lib/wire.
+import { Code } from '@astrojs/starlight/components';
+import { session } from '../lib/wire';
+
+interface Props {
+	commands: string[];
+	/** A snippet directory to start in. */
+	from?: string;
+	/** Commands that must fail. */
+	failing?: string[];
+	title?: string;
+}
+
+const { commands, from, failing, title } = Astro.props;
+const steps = session(commands, from, failing);
+const text = steps.map((step) => (step.output ? `$ ${step.command}\n${step.output}` : `$ ${step.command}`)).join('\n');
+---
+
+<Code code={text} lang="text" frame="terminal" title={title} />

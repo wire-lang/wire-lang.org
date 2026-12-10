@@ -1,0 +1,9 @@
+module Handshake(req: in bool) -> (ack: out bool) {
+    reg r: bool = false;
+    r.next = req;
+    ack = r;
+
+    assert !past(req) || ack, "ack follows req";
+    assert !rose(ack) || past::<2>(req);
+    cover fell(ack);
+}

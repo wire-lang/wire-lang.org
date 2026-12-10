@@ -1,0 +1,109 @@
+---
+// The install command, with a tab for each way to install and a copy button.
+const ways = [
+	{ label: 'curl', command: 'curl -fsSL https://github.com/wire-lang/wire/releases/latest/download/install.sh | sh' },
+	{ label: 'brew', command: 'brew install wire-lang/tap/wire' },
+];
+---
+
+<div class="install">
+	<div class="install__tabs" role="tablist" aria-label="Install with">
+		{
+			ways.map((way, i) => (
+				<button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-way={i}>
+					{way.label}
+				</button>
+			))
+		}
+		<button type="button" class="install__copy">copy</button>
+	</div>
+	{
+		ways.map((way, i) => (
+			<div class="install__line" role="tabpanel" data-way={i} hidden={i !== 0}>
+				<span class="install__prompt" aria-hidden="true">
+					$
+				</span>
+				<code>{way.command}</code>
+			</div>
+		))
+	}
+</div>
+
+<script>
+	for (const box of document.querySelectorAll<HTMLElement>('.install')) {
+		const tabs = [...box.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+		const panels = [...box.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+		const copy = box.querySelector<HTMLButtonElement>('.install__copy');
+		for (const tab of tabs) {
+			tab.addEventListener('click', () => {
+				for (const other of tabs) other.setAttribute('aria-selected', String(other === tab));
+				for (const panel of panels) panel.hidden = panel.dataset.way !== tab.dataset.way;
+			});
+		}
+		copy?.addEventListener('click', async () => {
+			const shown = panels.find((panel) => !panel.hidden);
+			try {
+				await navigator.clipboard.writeText(shown?.querySelector('code')?.textContent ?? '');
+				copy.textContent = 'copied';
+			} catch {
+				copy.textContent = 'select it';
+			}
+			setTimeout(() => (copy.textContent = 'copy'), 1500);
+		});
+	}
+</script>
+
+<style>
+	.install {
+		border: 1px solid var(--line-strong);
+		border-radius: 8px;
+		background: var(--code-bg);
+		font: 0.8125rem / 1.5 var(--mono);
+		overflow: hidden;
+	}
+	.install__tabs {
+		display: flex;
+		gap: 0.25rem;
+		padding: 0.35rem 0.4rem;
+		border-bottom: 1px solid var(--line);
+		background: var(--code-bar);
+	}
+	.install__tabs button {
+		font: inherit;
+		padding: 0.2rem 0.6rem;
+		border: 0;
+		border-radius: 4px;
+		background: none;
+		color: var(--faint);
+		cursor: pointer;
+	}
+	.install__tabs button:hover,
+	.install__tabs [aria-selected='true'] {
+		color: var(--fg);
+		background: var(--bg-hover);
+	}
+	.install__tabs .install__copy {
+		margin-left: auto;
+	}
+	.install__line {
+		display: flex;
+		gap: 0.6rem;
+		padding: 0.8rem 1rem;
+		overflow-x: auto;
+		white-space: nowrap;
+	}
+	.install__line[hidden] {
+		display: none;
+	}
+	.install__prompt {
+		color: var(--accent);
+		user-select: none;
+	}
+	.install code {
+		font: inherit;
+		color: var(--fg);
+		background: none;
+		border: 0;
+		padding: 0;
+	}
+</style>

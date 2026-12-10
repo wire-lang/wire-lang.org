@@ -1,0 +1,7 @@
+fn larger(a: u<8>, b: u<8>) -> u<8> {
+    if a > b { a } else { b }
+}
+
+module Max3(a: in u<8>, b: in u<8>, c: in u<8>) -> (y: out u<8>) {
+    y = larger(larger(a, b), c);
+}

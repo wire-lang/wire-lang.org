@@ -1,0 +1,32 @@
+{
+	"name": "wire-lang.org",
+	"type": "module",
+	"version": "0.0.1",
+	"scripts": {
+		"dev": "astro dev",
+		"build": "bun run check && astro build",
+		"preview": "astro preview",
+		"check": "biome check . && bun scripts/check.ts",
+		"lint": "biome check .",
+		"format": "biome check --write .",
+		"wasm": "bun scripts/wasm.ts",
+		"astro": "astro"
+	},
+	"dependencies": {
+		"@astrojs/sitemap": "^3.7.7",
+		"@astrojs/starlight": "^0.43.2",
+		"@bjorn3/browser_wasi_shim": "^0.4.2",
+		"@fontsource-variable/geist": "^5.3.1",
+		"@fontsource-variable/geist-mono": "^5.3.1",
+		"@fontsource-variable/martian-mono": "^5.3.1",
+		"astro": "^7.3.6",
+		"sharp": "^0.35.3"
+	},
+	"private": true,
+	"wire": {
+		"version": "0.5.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10"
+	}
+}

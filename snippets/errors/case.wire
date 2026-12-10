@@ -1,0 +1,10 @@
+enum State { Idle, Run, Done }
+
+module Fsm(start: in bool, done: in bool) -> (busy: out bool) {
+    reg state: State = State::Idle;
+    state.next = match state {
+        State::Idle => if start { State::Run } else { State::Idle },
+        State::Run => if done { State::Done } else { State::Run },
+    };
+    busy = state != State::Idle;
+}

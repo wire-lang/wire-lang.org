@@ -1,0 +1,7 @@
+use std::stream::Stream;
+
+module DropZeros(src: in Stream<u<8>>) -> (dst: out Stream<u<8>>) {
+    dst.valid = src.valid && src.data != 0;
+    dst.data = src.data;
+    src.ready = dst.ready || src.data == 0;
+}

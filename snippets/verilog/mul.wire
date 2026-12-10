@@ -1,0 +1,15 @@
+#[name("dsp_mul")]
+#[params(REGISTERED = 1)]
+#[sim(MulModel)]
+extern module Mul(clk: in clock, a: in u<16>, b: in u<16>) -> (p: out u<32>);
+
+module MulModel(a: in u<16>, b: in u<16>) -> (p: out u<32>) {
+    reg r: u<32>;
+    r.next = a * b;
+    p = r;
+}
+
+#[top]
+module Top(a: in u<16>, b: in u<16>) -> (p: out u<32>) {
+    p = Mul(a, b);
+}

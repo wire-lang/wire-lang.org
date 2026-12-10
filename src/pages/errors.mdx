@@ -1,0 +1,214 @@
+---
+layout: ../layouts/Site.astro
+title: What Wire rejects
+description: Fifteen RTL bugs that are legal Verilog, with what Icarus Verilog and Verilator say about each and the error Wire reports.
+wide: true
+---
+
+import Snippet from '../components/Snippet.astro';
+
+# What Wire rejects
+
+Each entry below is a bug that is legal Verilog. For each one you get the Verilog, what it does, what two common tools say about it, and the error Wire reports.
+
+The tools are Icarus Verilog 14.0 (devel, s20260301) and Verilator 5.055 (devel, v5.054-475), from the OSS CAD Suite of 2026-12-01. Icarus is run as `iverilog -Wall`, and Verilator as `verilator --lint-only -Wall`. Every behaviour stated for the Verilog comes from an Icarus simulation. Every Wire error is the output of `wire` 0.5.0, run when this page was built.
+
+Verilator flags 7 of the 15 and Icarus flags 3. In Wire, 14 are compile errors and the last one stops the simulation. None of them depends on a lint run you have to remember, or on a warning you have to read.
+
+Where a snippet shows only part of a file, the line numbers in the error are the file's.
+
+| Bug | Icarus Verilog | Verilator `-Wall` | Wire |
+| --- | --- | --- | --- |
+| [A sum that loses its carry](#a-sum-that-loses-its-carry) | silent | silent | `TypeMismatch` |
+| [Signed compared with unsigned](#signed-compared-with-unsigned) | silent | silent | `SignednessMismatch` |
+| [Two drivers on one signal](#two-drivers-on-one-signal) | silent | silent | `MultipleDrivers` |
+| [An output that nothing drives](#an-output-that-nothing-drives) | silent | `UNDRIVEN` | `UndrivenSignal` |
+| [A typo that becomes a wire](#a-typo-that-becomes-a-wire) | warns with `-Wall` | `IMPLICIT` | `UnknownName` |
+| [An input left unconnected](#an-input-left-unconnected) | warns with `-Wall` | `PINMISSING` | `UndrivenSignal` |
+| [A signal wider than its port](#a-signal-wider-than-its-port) | warns | `WIDTHTRUNC` | `TypeMismatch` |
+| [A latch](#a-latch) | silent | `LATCH` | `IncompleteAssignment` |
+| [A combinational loop](#a-combinational-loop) | silent | `UNOPTFLAT` | `CombinationalLoop` |
+| [A `case` that misses a state](#a-case-that-misses-a-state) | silent | `CASEINCOMPLETE` | `NonExhaustiveMatch` |
+| [An index past the end](#an-index-past-the-end) | silent | silent | `InvalidIndexType` |
+| [A clock-domain crossing](#a-clock-domain-crossing) | silent | silent | `DomainMismatch` |
+| [An async reset driven by logic](#an-async-reset-driven-by-logic) | silent | silent | `ResetGlitch` |
+| [A pipeline with the wrong latency](#a-pipeline-with-the-wrong-latency) | silent | silent | `LatencyMismatch` |
+| [X in a condition](#x-in-a-condition) | silent, and the simulation takes the `else` | silent | `PoisonObserved`, in simulation |
+
+## A sum that loses its carry
+
+<Snippet file="errors/Avg.v" />
+
+With `a = 200` and `b = 100`, `avg` is 22. Verilog evaluates the sum at 8 bits, so the carry is gone before the shift.
+
+<Snippet file="errors/avg.wire" run="check" error="TypeMismatch" />
+
+`a + b` is a `u<9>`. Write the truncation where you want it, and `avg` is 150:
+
+<Snippet file="errors/avg_fixed.wire" run="sim --cycles 1 --set a=200 --set b=100" />
+
+## Signed compared with unsigned
+
+<Snippet file="errors/Limit.v" />
+
+With `x = -1` and `limit = 10`, `over` is 1. One unsigned operand makes the comparison unsigned, so -1 is read as 255.
+
+<Snippet file="errors/signed.wire" run="check" error="SignednessMismatch" />
+
+Widen `limit` to a signed type that holds all its values, and the same inputs give 0:
+
+<Snippet file="errors/signed_fixed.wire" run="sim --cycles 1 --set x=-1 --set limit=10" />
+
+## Two drivers on one signal
+
+<Snippet file="errors/Status.v" />
+
+With `busy = 1` and `fault = 0`, `led` is X in simulation.
+
+<Snippet file="errors/drivers.wire" run="check" error="MultipleDrivers" />
+
+Every signal has exactly one driver. Write the logic you meant:
+
+<Snippet file="errors/drivers_fixed.wire" lines="2" untitled />
+
+## An output that nothing drives
+
+<Snippet file="errors/Flags.v" />
+
+`odd` is Z.
+
+<Snippet file="errors/undriven.wire" run="check" error="UndrivenSignal" />
+
+## A typo that becomes a wire
+
+<Snippet file="errors/Typo.v" />
+
+<Snippet file="errors/Counter.v" />
+
+`enbale` is not declared, so Verilog makes it a new one-bit wire that nothing drives. The counter stays at 0. `` `default_nettype none `` turns this into an error, in every file where you remember to write it.
+
+In Wire, the clock and reset come from the module's clock domain, so the instance does not list them.
+
+<Snippet file="errors/typo.wire" run="check" error="UnknownName" />
+
+## An input left unconnected
+
+<Snippet file="errors/Missing.v" />
+
+This instance of the same `Counter` leaves out `clear`, so `clear` is Z. The simulation does not show the bug: `rst || clear` is X, the `if` treats X as false, and the counter counts.
+
+<Snippet file="errors/missing.wire" lines="7-10" run="check" error="UndrivenSignal" />
+
+## A signal wider than its port
+
+<Snippet file="errors/PortWidth.v" />
+
+`Scale` takes an 8-bit `x`, so the top four bits of `sample` are dropped.
+
+<Snippet file="errors/portwidth.wire" lines="5-8" run="check" error="TypeMismatch" />
+
+Say which bits you mean:
+
+<Snippet file="errors/portwidth_fixed.wire" lines="7" untitled />
+
+## A latch
+
+<Snippet file="errors/Hold.v" />
+
+When `en` is low, `q` has to keep its value, so synthesis builds a latch.
+
+<Snippet file="errors/latch.wire" run="check" error="IncompleteAssignment" />
+
+If the value should be held, hold it in a register. A register that is not assigned keeps its value:
+
+<Snippet file="errors/latch_fixed.wire" />
+
+## A combinational loop
+
+<Snippet file="errors/Loop.v" />
+
+In Icarus Verilog, `x` and `y` stay X whatever `a` is.
+
+<Snippet file="errors/loop.wire" run="check" error="CombinationalLoop" />
+
+The error walks the loop step by step.
+
+## A `case` that misses a state
+
+<Snippet file="errors/Fsm.v" />
+
+Nothing handles `DONE`, so the machine never leaves it.
+
+<Snippet file="errors/case.wire" run="check" error="NonExhaustiveMatch" />
+
+When you add a variant to `State` later, `wire check` reports the first `match` that misses it, and the next one once you fix that.
+
+## An index past the end
+
+<Snippet file="errors/Lut.v" />
+
+`sel` goes up to 15 and the table ends at 9. With `sel = 12`, `y` is X in simulation.
+
+<Snippet file="errors/index.wire" run="check" error="InvalidIndexType" />
+
+Give `sel` the type `Index<10>`. It is four bits wide in the Verilog, and holds only 0 to 9:
+
+<Snippet file="errors/index_fixed.wire" run="sim --cycles 1 --set sel=12" fails />
+
+The range check happens where the index is made instead. `sel.to_index::<10>()` turns a `u<4>` into an `Index<10>`, and a value of 10 or more becomes poison (see [X in a condition](#x-in-a-condition)).
+
+## A clock-domain crossing
+
+<Snippet file="errors/Cdc.v" />
+
+`q` samples a signal from another clock with no synchronizer. A simulator has no metastability, so the simulation looks fine. In hardware `q` goes metastable now and then.
+
+Every Wire signal has a clock domain. Here `pressed` is in the default domain, `Sys`, and `q` is in `Fast`:
+
+<Snippet file="errors/cdc.wire" run="check" error="DomainMismatch" />
+
+A crossing is legal only inside a module marked `#[crossing]`. The standard library has the usual ones in [`std::cdc`](/docs/reference/std/cdc/):
+
+<Snippet file="errors/cdc_fixed.wire" lines="7" untitled />
+
+## An async reset driven by logic
+
+<Snippet file="errors/Match.v" />
+
+The comparator's output can glitch while `a` and `b` settle, and a glitch on an async reset clears the counter.
+
+A simulation without delays gets this wrong in its own way. In Icarus Verilog, when `a` and `b` swap values between clock edges, `a == b` is true for an instant. The `always` block wakes up on that zero-width pulse, reads `clear` as 0 by then, and increments `c` with no clock edge.
+
+<Snippet file="errors/glitch.wire" run="check" error="ResetGlitch" />
+
+Register the comparison first:
+
+<Snippet file="errors/glitch_fixed.wire" />
+
+## A pipeline with the wrong latency
+
+<Snippet file="errors/Mac.v" />
+
+`p` is one cycle behind `acc`. Hold `a = 10`, `b = 10` and `acc = 1000` for one cycle after `a = 2` and `b = 3`, and `y` becomes 1006: the new `acc` is added to the old product.
+
+In a Wire `pipeline` you cannot write this. Each `stage;` is a register boundary, and a value from an earlier stage is delayed until it lines up with the stage that reads it. What you can still get wrong is the latency your callers count on, and that is checked:
+
+<Snippet file="errors/latency.wire" run="check" error="LatencyMismatch" />
+
+With `latency 2`, the emitted Verilog registers `acc` as `acc_s1`, next to `p_s1`, so the sum adds the product and the `acc` of the same cycle:
+
+<Snippet file="errors/latency_fixed.wire" lines="1" untitled run="verilog --out -" outputLang="verilog" />
+
+## X in a condition
+
+This one is caught in simulation, not at compile time.
+
+<Snippet file="errors/Xcond.v" />
+
+`mode` is never reset, so it is X. A Verilog `if` treats X as false: with `d = 5`, the simulation shows a clean `y = 0`. Hardware picks either branch.
+
+<Snippet file="errors/xcond.wire" run="sim --cycles 2 --set d=5" error="PoisonObserved" />
+
+Wire has no X. An undefined value is poison, tracked bit by bit, and a decision that depends on one stops the simulation. Give `mode` a reset value, and the run is clean:
+
+<Snippet file="errors/xcond_fixed.wire" run="sim --cycles 2 --set d=5" />

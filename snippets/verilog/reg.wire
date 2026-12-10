@@ -1,0 +1,5 @@
+module Reg(en: in bool, d: in u<8>) -> (q: out u<8>) {
+    reg r: u<8> = 0;
+    r.next = if en { d } else { r };
+    q = r;
+}

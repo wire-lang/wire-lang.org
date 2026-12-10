@@ -1,0 +1,20 @@
+---
+import { Code } from '@astrojs/starlight/components';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { commandHelp, commands } from '../../../../lib/reference';
+import { version } from '../../../../lib/wire';
+
+export function getStaticPaths() {
+	return commands.map((command) => ({ params: { command } }));
+}
+
+const { command } = Astro.params;
+const help = commandHelp(command);
+const summary = help.split('\n')[0];
+---
+
+<StarlightPage frontmatter={{ title: `wire ${command}`, description: summary }}>
+	<p>{summary}.</p>
+	<Code code={help} lang="text" frame="terminal" title={`wire ${command} --help`} />
+	<p>This is the help that <code>wire {version}</code> prints.</p>
+</StarlightPage>

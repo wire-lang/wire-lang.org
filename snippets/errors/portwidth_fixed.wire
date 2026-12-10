@@ -1,0 +1,8 @@
+module Scale(x: in u<8>) -> (y: out u<8>) {
+    y = x >> 1;
+}
+
+#[top]
+module Top(sample: in u<12>) -> (y: out u<8>) {
+    y = Scale(x: sample[11:4]);
+}

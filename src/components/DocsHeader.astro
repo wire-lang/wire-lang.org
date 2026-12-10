@@ -1,0 +1,12 @@
+---
+// The docs header, in place of Starlight's: the site's navbar with the
+// docs search and the theme menu in it.
+import Search from 'virtual:starlight/components/Search';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+import SiteNav from './SiteNav.astro';
+---
+
+<SiteNav>
+	<Search slot="middle" />
+	<ThemeSelect slot="end" />
+</SiteNav>

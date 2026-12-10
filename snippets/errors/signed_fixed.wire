@@ -1,0 +1,3 @@
+module Limit(x: in s<8>, limit: in u<8>) -> (over: out bool) {
+    over = x > (limit as s<9>);
+}

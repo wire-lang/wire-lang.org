@@ -1,0 +1,251 @@
+---
+layout: ../layouts/Site.astro
+title: Wire and the alternatives
+description: What you install, what comes out, what the compiler checks and how you verify a design, in Wire, SystemVerilog, VHDL, Chisel, SpinalHDL, Amaranth, Bluespec, Clash, Veryl and Spade.
+wide: true
+---
+
+import { version } from '../lib/wire';
+
+# Wire and the alternatives
+
+Wire is one of several languages that set out to replace Verilog. This page puts it next to the two standard languages and seven newer ones, on four questions: what you install, what comes out, what the compiler catches, and how you verify the result.
+
+- The SystemVerilog and VHDL rows describe the standards, IEEE 1800 and IEEE 1076.
+- The rows for the seven newer languages come from each project's own documentation, read on 5 December 2026. [Sources](#sources) lists the versions and the pages.
+- "None documented" means the documentation does not describe the feature. It is not a claim that the feature is missing.
+- The Wire rows are checked against Wire {version}.
+- A mistake about a language is a bug in this page. [Open an issue](https://github.com/wire-lang/wire/issues).
+
+## At a glance
+
+### What you install, and what comes out
+
+| Language | What it is | What it emits | Its own simulator |
+|---|---|---|---|
+| SystemVerilog | A standard | Nothing. Synthesis reads the source. | Simulators are separate tools |
+| VHDL | A standard | Nothing. Synthesis reads the source. | Simulators are separate tools |
+| Chisel | A Scala library. It needs a JDK and a Scala build tool. | SystemVerilog, by way of FIRRTL and `firtool` | No. ChiselSim runs Verilator or VCS. |
+| SpinalHDL | A Scala library. It needs a JDK and sbt. | VHDL or Verilog | No. It runs Verilator, GHDL, Icarus Verilog or VCS. |
+| Amaranth | A Python library | RTLIL, and Verilog by way of Yosys | Yes, written in Python |
+| Bluespec | A compiler, `bsc`, with two syntaxes | Verilog | Yes, Bluesim |
+| Clash | A compiler built on GHC. A design is a Haskell program. | VHDL, Verilog or SystemVerilog | A design runs as Haskell |
+| Veryl | A compiler | SystemVerilog | Yes, for tests written in Veryl |
+| Spade | A compiler and a build tool, `swim`, installed with Cargo | SystemVerilog | No. Tests are Python with cocotb, or C++ with Verilator. |
+| **Wire** | One executable | Verilog-2005 | Yes |
+
+### What the compiler checks
+
+| Language | Width of `a + b` | A value too wide for its target | A signal that crosses clock domains | Loops, latches and second drivers |
+|---|---|---|---|---|
+| SystemVerilog | Set by context: the widest of the operands and the target | Cut to fit, with no error | Not in the language. A separate tool checks. | Latches are inferred, and `always_comb` asks tools to warn. Loops are legal. A net can have several drivers. |
+| VHDL | With `numeric_std`, the wider operand's width. The carry is dropped. | An error. The lengths must match. | Not in the language. A separate tool checks. | Latches are inferred. Loops are legal. A resolved type such as `std_logic` can have several drivers. |
+| Chisel | `+` gives the wider operand's width. `+&` gives one bit more. | The Connectable operators reject it. The other connect operators truncate. | None documented. A clock is chosen with `withClock`. | Loops are illegal in FIRRTL. A wire that is not fully initialized is an error. The last connection to a signal wins. |
+| SpinalHDL | `+` gives the wider operand's width. `+^` gives one bit more, and `+\|` saturates. | An error, `WIDTH MISMATCH`. `.resized` is explicit. | An error, `CLOCK CROSSING VIOLATION`, unless the crossing is marked | Errors: `COMBINATORIAL LOOP`, `LATCH DETECTED`, `ASSIGNMENT OVERLAP` |
+| Amaranth | One bit more than the wider operand | Truncated on assignment | None documented. Domains are named, and `amaranth.lib.cdc` has synchronizers. | Loops are prohibited. Latches cannot be written. A signal driven from two domains is an error. |
+| Bluespec | The operands' width. Both must have the same width. | A type error. `truncate` is explicit. | An error. A clock is a typed value, and crossings go through the `Clocks` library. | A combinational cycle is an error. Rules take the place of drivers, and the compiler schedules them. |
+| Clash | `+` wraps at the operands' width. `add` gives one bit more. | A type error. `truncateB` and `resize` are explicit. | A type error. A signal's type names its domain. | None documented |
+| Veryl | Not stated in its book | A warning, `mismatch_assignment` | An error, `mismatch_clock_domain`, outside an `unsafe (cdc)` block | Errors: `combinational_loop`, `multiple_assignment`. A latch is a warning, `uncovered_branch`. |
+| Spade | One bit more. Both operands must have the same width. | A type error. `trunc` is explicit. | None documented. `std::cdc` has synchronizers, and the project describes a compile-time check as planned work. | None documented |
+| **Wire** | One bit more than the wider operand. `+%` wraps. | An error, `TypeMismatch`. `.trunc()` is explicit. | An error, `DomainMismatch`, outside a `#[crossing]` module | Errors: `CombinationalLoop`, `IncompleteAssignment`, `MultipleDrivers` |
+
+### Formal, pipelines and age
+
+| Language | Formal verification | Pipelines | First released | Version |
+|---|---|---|---|---|
+| SystemVerilog | Assertions are in the language. Model checkers are separate tools. | No construct | 2005 | IEEE 1800-2023 |
+| VHDL | PSL is in the language since VHDL-2008. Model checkers are separate tools. | No construct | 1987 | IEEE 1076-2019 |
+| Chisel | Properties with `chisel3.ltl`. No model checker that Chisel runs is documented. | A library module, `Pipe` | 2012 | 7.17.0 |
+| SpinalHDL | Built in. It runs SymbiYosys for bounded checks, proofs and cover. | A library, `spinal.lib.misc.pipeline` | 2014 | 1.15.0 |
+| Amaranth | `Assert`, `Assume` and `Cover` statements. No command that runs a model checker is documented. | None documented | 2019, as nMigen | 0.5.10 |
+| Bluespec | None documented. There is a library of OVL assertions. | No construct. Rules and FIFOs do the job. | About 2005 as a product, 2020 as open source | 2026.07.1 |
+| Clash | `Clash.Explicit.Verification` emits PSL or SVA for other tools. It is marked experimental. | A library type, `DSignal`, that tracks delay | Developed since 2009. 1.0 in 2019. | 1.10.4 |
+| Veryl | None documented | None documented | 2022 | 0.23.0 |
+| Spade | None documented | A construct: `pipeline(N)`, with `reg;` between stages | 2023 | 0.21.0 |
+| **Wire** | `wire formal`: bounded model checking with Pono, for one clock domain | A construct: `pipeline`, with `stage;` between stages and a checked `latency` | December 2026 | {version} |
+
+## SystemVerilog
+
+The rest of this site compares Wire with Verilog-2005. If you write SystemVerilog, some of [What Wire rejects](/errors/) is already better for you:
+
+- `always_comb` and `always_ff` say what a block is meant to be.
+- `enum`, `struct` and `interface` exist.
+- `unique case` and `priority case` say what a `case` covers.
+
+What stays as it was in Verilog:
+
+- An expression is as wide as its context makes it, and a value too wide for its target is cut with no error.
+- The standard asks tools to warn when an `always_comb` block infers a latch. It is not an error.
+- A simulator and a synthesis tool can still disagree about a design that reads X.
+- The language has no clock domains. A separate tool finds the crossings, or nothing does.
+- Each tool accepts a different part of the language, and a team writes the part its tools share.
+
+Where SystemVerilog is ahead of Wire:
+
+- Every simulator, synthesis tool, linter and formal tool reads it.
+- It is a verification language too: classes, constrained random stimulus, coverage, UVM and assertion sequences. Wire has `assert`, `assume`, `cover` and `past`, and no sequences.
+- Vendor IP, gate-level simulation and timing simulation are Verilog or SystemVerilog.
+
+Wire emits Verilog-2005, so it sits under a SystemVerilog flow. SystemVerilog instantiates an emitted module like any Verilog module, and a SystemVerilog module with plain vector ports is an extern module in Wire. See [Using Wire in your flow](/docs/flow/).
+
+## VHDL
+
+VHDL already refuses much of what Verilog accepts.
+
+- Types are strict. A `std_logic_vector` is not a number until you convert it, and an assignment between different lengths is an error.
+- With `numeric_std`, `a + b` is as wide as its wider operand. The carry is lost unless you `resize` an operand first.
+- A process that leaves a signal unassigned on some path infers a latch.
+- A signal of a resolved type, such as `std_logic`, can have several drivers. In simulation they resolve to `'X'`.
+- The language has no clock domains.
+
+Where VHDL is ahead of Wire: it is a standard, every FPGA tool reads it, and a design written decades ago still compiles.
+
+Wire emits no VHDL. A VHDL design uses a Wire module the way it uses any Verilog module, where your tools support mixing the two languages.
+
+## Chisel
+
+A Scala library. A design is a Scala program that builds a circuit when it runs, so a generator has all of Scala to work with.
+
+- It emits SystemVerilog by way of FIRRTL and CIRCT's `firtool`.
+- It needs a JDK and a Scala build tool, and simulating a design needs Verilator or VCS as well.
+- `a + b` drops the carry. `a +& b` keeps it.
+- Its documentation describes no clock-domain check. A block's clock is chosen with `withClock`, and crossings use library modules.
+
+Where Chisel is ahead of Wire:
+
+- It has been in use since 2012. Its community page lists Rocket Chip, BOOM and Google's Edge TPU among the designs built with it.
+- A large body of generators and libraries is written in it.
+- A generator is a program in a general-purpose language. Wire's compile-time features (generics, `const`, compile-time functions, and `if`, `for` and `match` that generate hardware) are part of Wire, and are smaller than Scala.
+
+Wire is a language of its own, with one executable and no JVM. Its simulator, its tests and its formal checks are built in.
+
+## SpinalHDL
+
+A Scala library, like Chisel in form. Of the languages on this page, it checks the most of what Wire checks: a width mismatch, a clock-domain crossing, a combinational loop, a latch and an overlapping assignment are all errors.
+
+- It emits VHDL or Verilog.
+- It needs a JDK and sbt. Simulation is driven from Scala and runs in Verilator, GHDL, Icarus Verilog or VCS.
+- `a + b` drops the carry. `a +^ b` keeps it, and `a +| b` saturates.
+
+Where SpinalHDL is ahead of Wire:
+
+- Its formal checks run SymbiYosys and include a proof mode. Wire's are bounded.
+- It emits VHDL.
+- It has a large library, `spinal.lib`, and CPU projects built on it, among them VexRiscv and NaxRiscv.
+- It has been in use since 2014.
+
+## Amaranth
+
+A Python library, with a simulator written in Python.
+
+- Arithmetic works as in Wire: `a + b` is one bit wider than its operands, so it never overflows. Unlike in Wire, assigning the sum to a narrower signal truncates it.
+- A latch cannot be written, and combinational loops are prohibited.
+- Clock domains are named, as in `m.d.sync`. Its documentation describes no check on crossings. `amaranth.lib.cdc` has the synchronizers.
+- It emits Verilog by way of Yosys, which `pip` installs with it as `amaranth[builtin-yosys]`.
+
+Where Amaranth is ahead of Wire:
+
+- A generator and a testbench are Python programs, with everything Python has.
+- It has a build system that runs FPGA toolchains, and board definitions.
+- It has been in use since 2019, first under the name nMigen.
+
+## Bluespec
+
+A different model from RTL. A design is a set of rules, each an atomic action with a condition. The compiler decides which rules fire together in a cycle, and builds the control logic for it.
+
+- Types are strict. Both operands of `+` have the same width, and extending or truncating a value is explicit.
+- A clock is a typed value. Using a signal under the wrong clock is an error, and the `Clocks` library has the synchronizers.
+- It emits Verilog, and it has its own simulator, Bluesim.
+
+Where Bluespec is ahead of Wire:
+
+- It has about twenty years of use, first as a commercial product. The compiler has been open source since 2020.
+- Its README names the RISC-V cores Flute, Piccolo and Shakti as production designs.
+
+Wire is RTL. You write the registers and the logic between them, and each cycle does what the source says. In Bluespec the compiler's schedule decides what happens in a cycle.
+
+## Clash
+
+Haskell as a hardware description language. A circuit is a function over signals, and the compiler turns it into VHDL, Verilog or SystemVerilog.
+
+- A signal's type names its clock domain, so mixing two domains is a type error. Crossings go through library functions such as `dualFlipFlopSynchronizer` and `asyncFIFOSynchronizer`.
+- Simulating a design is running it as a Haskell program.
+- `a + b` on `Unsigned n` wraps. `add a b` is one bit wider.
+- Not all of Haskell becomes hardware. Recursive data types, for one, do not.
+
+Where Clash is ahead of Wire:
+
+- A design and its tests have Haskell's type system and libraries.
+- It emits VHDL.
+- It has been developed since 2009, and reached 1.0 in 2019.
+
+A Clash design takes a Haskell toolchain to build and Haskell to read.
+
+## Veryl
+
+The nearest to Wire in packaging: a standalone compiler written in Rust, with a build tool, tests, a formatter and a language server.
+
+Its aim is different. Veryl is a new syntax for SystemVerilog. Its `logic` type is four-state, its blocks are `always_ff` and `always_comb`, and its output is SystemVerilog that is meant to be read.
+
+- Clock domains are annotated, and a crossing outside an `unsafe (cdc)` block is an error. That is the same idea as Wire's `#[crossing]` modules.
+- It has a built-in simulator for tests written in Veryl. Tests embedded as SystemVerilog or cocotb run in an external simulator.
+- A combinational loop and a second assignment are errors. A latch and a mismatched assignment are warnings.
+
+Where Veryl is ahead of Wire:
+
+- A project can depend on other projects.
+- It works with SystemVerilog in both directions. It emits it, and a Veryl module instantiates a SystemVerilog module directly.
+- It is older, and it has a book.
+
+Wire defines its own meaning for a design: there is no X, arithmetic widens, and a narrowing assignment and a latch are errors. It emits Verilog-2005, and it has formal checks and pipelines.
+
+## Spade
+
+The nearest to Wire as a language: expressions and types in the style of Rust, enums that carry data, `match`, arithmetic that widens, and pipelines as a construct.
+
+- It is a standalone compiler written in Rust, with a build tool, `swim`, that is installed from source with Cargo.
+- It has no simulator. Tests are Python with cocotb, or C++ with Verilator.
+- Its documentation describes no clock-domain check in the compiler. The standard library has synchronizers, and the project describes a compile-time check as planned work.
+
+Where Spade is ahead of Wire:
+
+- It is older. Its first release was in 2023, and the paper that introduced it is from 2022.
+- A project depends on libraries through `swim.toml`.
+- `swim install-tools` fetches the open-source FPGA tools.
+
+Wire has its own simulator, tests written in Wire, formal checks and clock domains in its types. It installs as one prebuilt executable.
+
+## Why Wire
+
+Other languages have some of these. Wire has all of them.
+
+- Checking, simulating, testing, formatting and emitting Verilog need one executable and nothing else installed. There is no JVM, no Python environment and no compiler toolchain behind it.
+- The simulator, the Verilog backend and the formal backend all read the same elaborated design, so they cannot disagree about it. `wire test --verilator` checks that on every test, by running it again in Verilator on the emitted Verilog.
+- A design is registers and the logic between them, and each construct means one thing. There is no X. An undefined value is tracked bit by bit, and a decision that depends on one stops the simulation.
+- Widths, clock domains, reset glitches, drivers, loops, incomplete assignments and pipeline latency are checked by the compiler, and each failure is an error with a source location. See [What Wire rejects](/errors/).
+- The output is Verilog-2005, which every tool that reads Verilog accepts, so it goes into the flow you have.
+
+## When another choice is better
+
+| If | Use |
+| --- | --- |
+| Your sources have to stay SystemVerilog | Veryl. It emits SystemVerilog that is meant to be read, and instantiates SystemVerilog modules directly. |
+| You want generators in a general-purpose language, or a large library of them | Chisel or SpinalHDL in Scala, Amaranth in Python, Clash in Haskell. |
+| You need VHDL out | SpinalHDL or Clash. |
+| You need proofs, and bounded checks are not enough | SpinalHDL's proof mode, or SystemVerilog assertions with a formal tool. |
+| Your design is many interacting state machines and queues, and you want the compiler to work out the control | Bluespec. |
+| You need a language with shipped designs behind it | SystemVerilog, VHDL, Chisel or Bluespec. |
+
+## Sources
+
+The claims about other languages were read on 5 December 2026.
+
+- Chisel 7.17.0, 18 November 2026: [Installation](https://www.chisel-lang.org/docs/installation), [width inference](https://www.chisel-lang.org/docs/explanations/width-inference), [Connectable](https://www.chisel-lang.org/docs/explanations/connectable), [multiple clock domains](https://www.chisel-lang.org/docs/explanations/multi-clock), [unconnected wires](https://www.chisel-lang.org/docs/explanations/unconnected-wires), [testing](https://www.chisel-lang.org/docs/explanations/testing), [`chisel3.ltl`](https://www.chisel-lang.org/api/latest/chisel3/ltl/index.html), [`Pipe`](https://www.chisel-lang.org/api/latest/chisel3/util/Pipe.html), [community](https://www.chisel-lang.org/community), and the [FIRRTL specification](https://github.com/chipsalliance/firrtl-spec/blob/main/spec.md).
+- SpinalHDL 1.15.0, 2 September 2026: [About SpinalHDL](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Introduction/SpinalHDL.html), [install and setup](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Getting%20Started/Install%20and%20setup.html), [integer types](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Data%20types/Int.html), [design errors](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Design%20errors/index.html), [simulation](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Simulation/index.html), [formal verification](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Formal%20verification/index.html), [pipeline](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Libraries/Pipeline/introduction.html), [projects using SpinalHDL](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Introduction/Projects%20using%20SpinalHDL.html).
+- Amaranth 0.5.10, 10 September 2026: [Introduction](https://amaranth-lang.org/docs/amaranth/v0.5.10/intro.html), [installation](https://amaranth-lang.org/docs/amaranth/v0.5.10/install.html), [language guide](https://amaranth-lang.org/docs/amaranth/v0.5.10/guide.html), [clock-domain crossing](https://amaranth-lang.org/docs/amaranth/v0.5.10/stdlib/cdc.html), and the [source](https://github.com/amaranth-lang/amaranth) at `v0.5.10`.
+- Bluespec `bsc` 2026.07.1, 26 September 2026: The [repository](https://github.com/B-Lang-org/bsc): its README, the BSV language reference, the libraries reference (`Clocks`, `Prelude`, `OVLAssertions`), the user guide, and the compiler's error list in `src/comp/Error.hs`.
+- Clash 1.10.4, 17 November 2026: The [documentation](https://docs.clash-lang.org/print.html) and the `clash-prelude` API: [`Clash.Sized.Internal.Unsigned`](https://hackage.haskell.org/package/clash-prelude-1.10.4/docs/Clash-Sized-Internal-Unsigned.html), [`Clash.Class.Resize`](https://hackage.haskell.org/package/clash-prelude-1.10.4/docs/Clash-Class-Resize.html), [`Clash.Explicit.Synchronizer`](https://hackage.haskell.org/package/clash-prelude-1.10.4/docs/Clash-Explicit-Synchronizer.html), [`Clash.Explicit.Verification`](https://hackage.haskell.org/package/clash-prelude-1.10.4/docs/Clash-Explicit-Verification.html), [`Clash.Signal.Delayed`](https://hackage.haskell.org/package/clash-prelude-1.10.4/docs/Clash-Signal-Delayed.html).
+- Veryl 0.23.0, 2 December 2026: [The Veryl book](https://doc.veryl-lang.org/book/print.html).
+- Spade 0.21.0, 12 November 2026: [The Spade book](https://docs.spade-lang.org/): [installation](https://docs.spade-lang.org/installation.html), [expressions](https://docs.spade-lang.org/expressions.html), [pipelines](https://docs.spade-lang.org/pipelines_hw.html), [simulation](https://docs.spade-lang.org/simulation.html), [`std::cdc`](https://docs.spade-lang.org/std/cdc/index.html), the [changelog](https://codeberg.org/spade-lang/spade/src/branch/main/CHANGELOG.md), and the [NLnet project page](https://nlnet.nl/project/Spade/) for the planned clock-domain check.
+- SystemVerilog and VHDL: IEEE 1800-2023 and IEEE 1076-2019.
+- Wire {version}: checked by running `wire` and against the [repository](https://github.com/wire-lang/wire) at the <code>v{version}</code> tag.

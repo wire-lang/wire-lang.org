@@ -1,0 +1,19 @@
+/// `debounce.v`, an existing Verilog module.
+#[name("debounce")]
+#[params(CYCLES = CYCLES)]
+extern module Debounce<const CYCLES: uint>(
+    clk: in clock,
+    rst: in reset,
+    #[name("in")] pin: in bool,
+) -> (#[name("out")] level: out bool);
+
+/// Counts presses of a bouncing button.
+#[top]
+module Top(button: in bool) -> (presses: out u<8>) {
+    let clean = Debounce::<100_000>(pin: button);
+    reg last: bool = false;
+    reg count: u<8> = 0;
+    last.next = clean.level;
+    count.next = if clean.level && !last { count +% 1 } else { count };
+    presses = count;
+}

@@ -1,0 +1,6 @@
+module Match(a: in u<4>, b: in u<4>) -> (count: out u<8>) {
+    #[reset(a == b)]
+    reg c: u<8> = 0;
+    c.next = c +% 1;
+    count = c;
+}

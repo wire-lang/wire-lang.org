@@ -1,0 +1,23 @@
+use std::stream::Stream;
+
+domain Pix {
+    clock: pclk,
+    reset: prst_n sync low,
+    period_ps: 40_000,
+}
+
+/// A running sum of signed samples, between two AXI-Stream ports.
+module Accumulate(
+    #[name(valid = "tvalid", ready = "tready", data = "tdata")] s_axis: in Stream<s<12>> @Pix,
+    #[name(valid = "tvalid", ready = "tready", data = "tdata")] m_axis: out Stream<s<16>> @Pix,
+) @Pix {
+    #[name("sum_q")]
+    reg sum: s<16> = 0;
+    let next = sum + (s_axis.data as s<16>);
+    let take = s_axis.valid && m_axis.ready;
+    assert !take || (next >= -32768 && next <= 32767), "the sum overflows";
+    sum.next = if take { next.trunc() } else { sum };
+    s_axis.ready = m_axis.ready;
+    m_axis.valid = s_axis.valid;
+    m_axis.data = next.trunc();
+}

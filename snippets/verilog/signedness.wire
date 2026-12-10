@@ -1,0 +1,3 @@
+module E(a: in u<8>, x: in s<8>) -> (y: out s<9>) {
+    y = a + x;
+}

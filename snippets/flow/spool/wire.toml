@@ -1,0 +1,10 @@
+[spool]
+name = "beacon"
+default = "board"
+
+[target.board]
+top = "Top"
+
+[target.bench]
+top = "blink::Blink::<4>"
+name = "blink_bench"

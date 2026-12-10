@@ -1,0 +1,10 @@
+module Counter(en: in bool, clear: in bool) -> (count: out u<4>) {
+    reg c: u<4> = 0;
+    c.next = if clear { 0 } else if en { c +% 1 } else { c };
+    count = c;
+}
+
+#[top]
+module Top(enable: in bool) -> (count: out u<4>) {
+    count = Counter(en: enbale, clear: false);
+}

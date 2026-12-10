@@ -1,0 +1,9 @@
+module Prio(req: in u<4>) -> (grant: out u<2>, valid: out bool) {
+    grant = match req {
+        0b???1 => 0,
+        0b??10 => 1,
+        0b?100 => 2,
+        _ => 3,
+    };
+    valid = req.any();
+}

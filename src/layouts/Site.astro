@@ -1,0 +1,87 @@
+---
+// The layout of the pages outside the docs. The docs use Starlight, and
+// this layout shares its theme setting and its code block styles.
+import '../styles/page.css';
+import SiteNav from '../components/SiteNav.astro';
+import { stdModules } from '../lib/reference';
+import { version } from '../lib/wire';
+
+interface Props {
+	/** In an MDX page, the frontmatter arrives here. */
+	frontmatter?: { title: string; description: string; wide?: boolean };
+	title?: string;
+	description?: string;
+	wide?: boolean;
+}
+
+const props = Astro.props;
+// `{version}` in a title or description is the documented release, since frontmatter has no expressions.
+const title = (props.frontmatter?.title ?? props.title ?? 'Wire').replaceAll('{version}', version);
+const description = (props.frontmatter?.description ?? props.description ?? '').replaceAll('{version}', version);
+const wide = props.frontmatter?.wide ?? props.wide ?? false;
+const isHome = Astro.url.pathname === '/';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{isHome ? `Wire: ${title}` : `${title} | Wire`}</title>
+		<meta name="description" content={description} />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+		<script is:inline>
+			// The same setting Starlight's theme menu stores.
+			(() => {
+				const stored = localStorage.getItem('starlight-theme');
+				const light = stored ? stored === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+				document.documentElement.dataset.theme = light ? 'light' : 'dark';
+			})();
+		</script>
+	</head>
+	<body>
+		<header>
+			<SiteNav />
+		</header>
+		<main class:list={{ wide }}>
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<div class="site-footer__inner">
+				<div>
+					<div class="site-footer__brand"><img src="/favicon.svg" alt="" width="22" height="22" />wire</div>
+					<p>A hardware description language that compiles to Verilog.</p>
+				</div>
+				<nav aria-label="Docs">
+					<h2>Docs</h2>
+					<ul>
+						<li><a href="/docs/install/">Install</a></li>
+						<li><a href="/docs/quickstart/">Quickstart</a></li>
+						<li><a href="/docs/verilog/">For Verilog users</a></li>
+						<li><a href="/docs/examples/">Examples</a></li>
+						<li><a href="/docs/flow/">Your flow</a></li>
+					</ul>
+				</nav>
+				<nav aria-label="Reference">
+					<h2>Reference</h2>
+					<ul>
+						<li><a href="/docs/reference/cli/">Command line</a></li>
+						<li><a href={`/docs/reference/std/${stdModules()[0].slug}/`}>Standard library</a></li>
+						<li><a href="/errors/">Errors</a></li>
+						<li><a href="/docs/changelog/">Changelog</a></li>
+					</ul>
+				</nav>
+				<nav aria-label="Project">
+					<h2>Project</h2>
+					<ul>
+						<li><a href="/compare/">Compare</a></li>
+						<li><a href="/play/">Playground</a></li>
+						<li><a href="https://github.com/wire-lang/wire">GitHub</a></li>
+					</ul>
+				</nav>
+				<p class="site-footer__legal">wire {version} · MIT or Apache-2.0</p>
+			</div>
+		</footer>
+	</body>
+</html>

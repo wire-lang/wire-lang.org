@@ -1,0 +1,74 @@
+{
+	"name": "wire",
+	"scopeName": "source.wire",
+	"fileTypes": ["wire"],
+	"patterns": [
+		{ "include": "#comments" },
+		{ "include": "#strings" },
+		{ "include": "#attributes" },
+		{ "include": "#numbers" },
+		{ "include": "#keywords" },
+		{ "include": "#types" },
+		{ "include": "#names" },
+		{ "include": "#operators" }
+	],
+	"repository": {
+		"comments": {
+			"patterns": [
+				{ "name": "comment.line.documentation.wire", "match": "///.*$" },
+				{ "name": "comment.line.double-slash.wire", "match": "//.*$" },
+				{ "name": "comment.block.wire", "begin": "/\\*", "end": "\\*/" }
+			]
+		},
+		"strings": {
+			"name": "string.quoted.double.wire",
+			"begin": "\"",
+			"end": "\"",
+			"patterns": [{ "name": "constant.character.escape.wire", "match": "\\\\." }]
+		},
+		"attributes": {
+			"name": "meta.attribute.wire",
+			"begin": "#\\[",
+			"end": "\\]",
+			"patterns": [{ "include": "#strings" }, { "include": "#numbers" }]
+		},
+		"numbers": {
+			"patterns": [
+				{ "name": "constant.numeric.wire", "match": "\\b0[bB][01_?]+\\b|\\b0[xX][0-9a-fA-F_]+\\b|\\b[0-9][0-9_]*\\b" }
+			]
+		},
+		"keywords": {
+			"patterns": [
+				{
+					"name": "keyword.control.wire",
+					"match": "\\b(if|else|match|for|in|return)\\b"
+				},
+				{
+					"name": "keyword.other.wire",
+					"match": "\\b(module|extern|domain|struct|enum|interface|fn|const|let|reg|mem|comb|pipeline|stage|latency|use|pub|type|as|out|inout|flip|assert|assume|cover|sync|async|high|low|none)\\b"
+				},
+				{ "name": "constant.language.wire", "match": "\\b(true|false)\\b" }
+			]
+		},
+		"types": {
+			"patterns": [
+				{
+					"name": "support.type.wire",
+					"match": "\\b(bool|u|s|Index|clock|reset|int|uint|str)\\b(?=\\s*(<|[,;)>\\]=]|$))"
+				},
+				{ "name": "entity.name.type.wire", "match": "\\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\\b" }
+			]
+		},
+		"names": {
+			"patterns": [
+				{ "name": "constant.other.wire", "match": "\\b[A-Z][A-Z0-9_]*\\b" },
+				{ "name": "entity.name.function.wire", "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*(::\\s*<[^>]*>\\s*)?\\()" },
+				{ "name": "variable.other.domain.wire", "match": "@[A-Za-z_][A-Za-z0-9_]*" }
+			]
+		},
+		"operators": {
+			"name": "keyword.operator.wire",
+			"match": "\\+%|-%|\\*%|<>|\\.\\.=|\\.\\.|=>|->|==|!=|<=|>=|&&|\\|\\||<<|>>|\\+\\+|[-+*/%=!<>&|^]"
+		}
+	}
+}

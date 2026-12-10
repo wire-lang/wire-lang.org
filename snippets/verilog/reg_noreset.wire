@@ -1,0 +1,5 @@
+module Reg(d: in u<8>) -> (q: out u<8>) {
+    reg r: u<8>;
+    r.next = d;
+    q = r;
+}
