@@ -6,7 +6,7 @@ The website of [Wire](https://github.com/wire-lang/wire): a fully static site bu
 
 ```sh
 bun install          # once
-bun run wasm         # build the playground's compiler into public/wire.wasm (see Playground)
+bun run wasm         # put the playground's compiler in public/wire.wasm (see Playground)
 bun run dev          # local server with reload
 bun run build        # check the pages, then build the static site in dist/
 bun run preview      # serve dist/
@@ -23,7 +23,9 @@ bun run format       # apply Biome's formatting and safe fixes
 - [Pono](https://github.com/stanford-centaur/pono) on `PATH`, for the homepage's `wire formal` example.
 - `public/wire.wasm`, from `bun run wasm`. The playground page fails the build without it, or when it reports another version.
 
-After a Wire release: change the version in `package.json`, run `bun run wasm` from the tagged checkout, and build. A snippet whose output changed is rebuilt. One that no longer ends as its page says (it fails where it should pass, or reports another error) fails the build.
+A stable Wire release updates the site by itself. wire's release workflow sends this repository a `wire-release` event, and `.github/workflows/deploy.yml` builds the site against the new version. If the build passes, it commits the new version to `main` and deploys. A snippet whose output changed is rebuilt. If a snippet no longer ends as its page says (it fails where it should pass, or reports another error), the build fails, and the workflow opens a pull request with the new version instead. Fix the pages on its branch, and merging deploys the site.
+
+By hand: `bun scripts/set-wire-version.ts X.Y.Z`, then `bun run wasm`, then build.
 
 ## Snippets
 
@@ -46,7 +48,7 @@ Claims about other tools, such as what Verilator or Icarus Verilog report on the
 
 ## Playground
 
-`/play/` runs `wire`, compiled to `wasm32-wasip1`, in a Web Worker, with [browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) giving it a file system that holds only `main.wire`. `bun run wasm` builds it from the compiler checkout with `cargo build --target wasm32-wasip1 --profile dist` (add the target with `rustup target add wasm32-wasip1`) and checks that it reports the documented version. `public/wire.wasm` and `public/wire.json` are not kept in git.
+`/play/` runs `wire`, compiled to `wasm32-wasip1`, in a Web Worker, with [browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) giving it a file system that holds only `main.wire`. `bun run wasm` downloads the release's `wire.wasm` and checks it against the release's `SHA256SUMS`. A release from before wire published one is built from the compiler checkout instead, with `cargo build --target wasm32-wasip1 --profile dist` (add the target with `rustup target add wasm32-wasip1`). Either way it checks that the result reports the documented version. `public/wire.wasm` and `public/wire.json` are not kept in git.
 
 The examples in the playground's menu are files in `snippets/play/`, listed in `src/pages/play.astro`. The build runs each one with the native `wire`.
 

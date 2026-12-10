@@ -2,8 +2,14 @@
 #
 # The build runs every snippet with the wire release that package.json names,
 # reads the standard library and the changelog from the compiler repository at
-# that release's tag, and builds the playground's wire.wasm from the same tag.
-# Pono, for the `wire formal` snippets, comes from OSS CAD Suite.
+# that release's tag, and takes the playground's wire.wasm from the release.
+# Pono, Yosys, nextpnr and icepack come from OSS CAD Suite.
+#
+# wire's release workflow sends a wire-release event for every stable release.
+# That run builds the site against the new version. If the build passes, it
+# commits the new version to main and deploys. If it fails, it opens a pull
+# request with the new version instead, so the pages that no longer match can
+# be fixed on its branch.
 
 name: deploy
 
@@ -11,11 +17,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  repository_dispatch:
+    types: [wire-release]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -27,10 +33,24 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
           path: site
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Move to the released wire version
+        if: github.event_name == 'repository_dispatch'
+        working-directory: site
+        env:
+          VERSION: ${{ github.event.client_payload.version }}
+        run: bun scripts/set-wire-version.ts "$VERSION"
 
       - name: Read the wire version
         id: wire
@@ -45,6 +65,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install wire
+        id: release
         env:
           VERSION: ${{ steps.wire.outputs.version }}
         run: |
@@ -55,6 +76,9 @@ jobs:
           sha256sum -c --ignore-missing SHA256SUMS
           tar -xzf "$archive"
           echo "$PWD/wire-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+          if grep -q ' wire\.wasm$' SHA256SUMS; then
+            echo "wasm=released" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Cache OSS CAD Suite
         id: oss-cad-suite
@@ -70,31 +94,32 @@ jobs:
           curl -fsSL "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$OSS_CAD_SUITE/oss-cad-suite-linux-x64-$date.tgz" |
             tar -xz -C "$RUNNER_TEMP"
 
-      # Only Pono, so the suite's own tools do not shadow the runner's.
-      - name: Put Pono on PATH
+      # Only the tools the build runs, so the suite's others do not shadow the runner's.
+      - name: Put the OSS CAD Suite tools on PATH
         run: |
-          mkdir -p "$RUNNER_TEMP/pono"
-          printf '#!/bin/sh\nexec "%s/oss-cad-suite/bin/pono" "$@"\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/pono/pono"
-          chmod +x "$RUNNER_TEMP/pono/pono"
-          echo "$RUNNER_TEMP/pono" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/cad-bin"
+          for tool in pono yosys nextpnr-ice40 icepack; do
+            printf '#!/bin/sh\nexec "%s/oss-cad-suite/bin/%s" "$@"\n' "$RUNNER_TEMP" "$tool" > "$RUNNER_TEMP/cad-bin/$tool"
+            chmod +x "$RUNNER_TEMP/cad-bin/$tool"
+          done
+          echo "$RUNNER_TEMP/cad-bin" >> "$GITHUB_PATH"
 
-      - uses: dtolnay/rust-toolchain@stable
+      # Releases before wire.wasm was published need it built from the tag.
+      - if: steps.release.outputs.wasm != 'released'
+        uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-wasip1
 
-      - uses: Swatinem/rust-cache@v2
+      - if: steps.release.outputs.wasm != 'released'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: wire
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
 
       - name: Install dependencies
         working-directory: site
         run: bun install --frozen-lockfile
 
-      - name: Build wire.wasm
+      - name: Get wire.wasm
         working-directory: site
         env:
           WIRE_REPO: ${{ github.workspace }}/wire
@@ -106,6 +131,42 @@ jobs:
           WIRE_REPO: ${{ github.workspace }}/wire
         run: bun run build
 
+      - name: Commit the new wire version
+        if: github.event_name == 'repository_dispatch'
+        working-directory: site
+        env:
+          VERSION: ${{ steps.wire.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          if git diff --cached --quiet; then
+            echo "The site already documents wire $VERSION"
+            exit 0
+          fi
+          git commit -m "chore: document wire $VERSION"
+          git push origin HEAD:main
+
+      - name: Open a pull request for the new wire version
+        if: failure() && github.event_name == 'repository_dispatch'
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.wire.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="wire-$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add package.json
+          git commit -m "chore: document wire $VERSION"
+          git push --force origin "$branch"
+          if [[ -z "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]]; then
+            gh pr create --head "$branch" --title "chore: document wire $VERSION" \
+              --body "The site does not build against wire $VERSION: $RUN. Fix the pages on this branch, and merging deploys the site."
+          fi
+
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
@@ -115,6 +176,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
