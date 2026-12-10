@@ -82,10 +82,10 @@ export function output(text: string): string {
 		.split('\n')
 		.map((line) => {
 			const html = escapeHtml(line);
-			if (/^\s*\d+ ps \[/.test(line)) {
-				return html
-					.replace(/^(\s*\d+ ps) (\[[^\]]*\]):/, '<span class="t-comment">$1</span> <span class="t-domain">$2</span>:')
-					.replace(/(\w+)=(\S+)/g, '$1=<span class="t-number">$2</span>');
+			const sim = html.match(/^(\s*\d+ ps) (\[[^\]]*\]):(.*)$/);
+			if (sim) {
+				const values = sim[3].replace(/(\w+)=(\S+)/g, '$1=<span class="t-number">$2</span>');
+				return `<span class="t-comment">${sim[1]}</span> <span class="t-domain">${sim[2]}</span>:${values}`;
 			}
 			if (/^\s*(\d+ )?\|/.test(line) && /\^/.test(line)) {
 				return html
