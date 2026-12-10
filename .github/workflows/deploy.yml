@@ -1,0 +1,123 @@
+# Builds the site and publishes it on GitHub Pages.
+#
+# The build runs every snippet with the wire release that package.json names,
+# reads the standard library and the changelog from the compiler repository at
+# that release's tag, and builds the playground's wire.wasm from the same tag.
+# Pono, for the `wire formal` snippets, comes from OSS CAD Suite.
+
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  OSS_CAD_SUITE: "2026-12-01"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: site
+
+      - name: Read the wire version
+        id: wire
+        run: echo "version=$(jq -r .wire.version site/package.json)" >> "$GITHUB_OUTPUT"
+
+      # All tags, since the build reads files at the release tag with git show.
+      - uses: actions/checkout@v7
+        with:
+          repository: wire-lang/wire
+          ref: v${{ steps.wire.outputs.version }}
+          path: wire
+          fetch-depth: 0
+
+      - name: Install wire
+        env:
+          VERSION: ${{ steps.wire.outputs.version }}
+        run: |
+          base="https://github.com/wire-lang/wire/releases/download/v$VERSION"
+          archive=wire-x86_64-unknown-linux-musl.tar.gz
+          mkdir -p "$RUNNER_TEMP/wire-release" && cd "$RUNNER_TEMP/wire-release"
+          curl -fsSL --remote-name-all "$base/$archive" "$base/SHA256SUMS"
+          sha256sum -c --ignore-missing SHA256SUMS
+          tar -xzf "$archive"
+          echo "$PWD/wire-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+
+      - name: Cache OSS CAD Suite
+        id: oss-cad-suite
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/oss-cad-suite
+          key: oss-cad-suite-${{ env.OSS_CAD_SUITE }}
+
+      - name: Install OSS CAD Suite
+        if: steps.oss-cad-suite.outputs.cache-hit != 'true'
+        run: |
+          date="${OSS_CAD_SUITE//-/}"
+          curl -fsSL "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$OSS_CAD_SUITE/oss-cad-suite-linux-x64-$date.tgz" |
+            tar -xz -C "$RUNNER_TEMP"
+
+      # Only Pono, so the suite's own tools do not shadow the runner's.
+      - name: Put Pono on PATH
+        run: |
+          mkdir -p "$RUNNER_TEMP/pono"
+          printf '#!/bin/sh\nexec "%s/oss-cad-suite/bin/pono" "$@"\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/pono/pono"
+          chmod +x "$RUNNER_TEMP/pono/pono"
+          echo "$RUNNER_TEMP/pono" >> "$GITHUB_PATH"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wire
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        working-directory: site
+        run: bun install --frozen-lockfile
+
+      - name: Build wire.wasm
+        working-directory: site
+        env:
+          WIRE_REPO: ${{ github.workspace }}/wire
+        run: bun run wasm
+
+      - name: Build the site
+        working-directory: site
+        env:
+          WIRE_REPO: ${{ github.workspace }}/wire
+        run: bun run build
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
