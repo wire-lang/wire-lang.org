@@ -5,7 +5,10 @@ description: What wire verilog writes and how it names modules, ports and signal
 
 import Snippet from '../../../components/Snippet.astro';
 import Session from '../../../components/Session.astro';
-import { version } from '../../../lib/wire';
+import { toolVersion, version } from '../../../lib/wire';
+
+export const yosys = toolVersion('yosys -V', /^Yosys (\S+)/);
+export const nextpnr = toolVersion('nextpnr-ice40 --version', /nextpnr-(\d+\.\d+(?:\.\d+)?)/);
 
 Wire stops at Verilog. It does no synthesis, place and route or timing analysis. This page shows where it meets the tools you already use. Every output on it comes from Wire {version}, run when this site was built.
 
@@ -63,14 +66,17 @@ The modules of the `board` target:
 
 Give the build directory to your tool like any Verilog source. This builds the spool above for an iCE40 UP5K with the open-source tools:
 
-```sh
-wire verilog
-yosys -p "read_verilog build/board/*.v; synth_ice40 -top Top -json beacon.json"
-nextpnr-ice40 --up5k --package sg48 --json beacon.json --pcf-allow-unconstrained --asc beacon.asc
-icepack beacon.asc beacon.bin
-```
+<Session
+	from="flow/spool"
+	commands={[
+		'wire verilog',
+		'yosys -q -p "read_verilog build/board/*.v; synth_ice40 -top Top -json beacon.json"',
+		'nextpnr-ice40 --quiet --up5k --package sg48 --json beacon.json --pcf-allow-unconstrained --asc beacon.asc',
+		'icepack beacon.asc beacon.bin',
+	]}
+/>
 
-These commands were checked with Wire 0.6.0, Yosys 0.71 and nextpnr 0.11. For a real board, replace `--pcf-allow-unconstrained` with `--pcf` and your pin file.
+These commands run with Wire {version}, Yosys {yosys} and nextpnr {nextpnr} each time this site is built. For a real board, replace `--pcf-allow-unconstrained` with `--pcf` and your pin file.
 
 - A `mem` with a synchronous read becomes block RAM in Yosys: an `SB_RAM40_4K` on iCE40 and a `DP16KD` on ECP5. `Fifo` from the standard library keeps its words in one.
 - In a domain with `init: defined`, the default, registers start at their reset value, and the Verilog says so with an `initial` line, as above. That suits FPGAs. For an ASIC, declare the domain with `init: unknown`, and no `initial` is emitted.

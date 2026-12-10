@@ -20,7 +20,7 @@ bun run format       # apply Biome's formatting and safe fixes
 
 - `wire`, at the version in `package.json` (`"wire": { "version": ... }`). The build runs it on every snippet, and fails if `wire version` prints another version. Set `WIRE` to use an executable that is not on `PATH`.
 - A checkout of the compiler repository with the release's tag, at `../wire` or in `WIRE_REPO`. The standard library reference and the changelog are read from it at tag `vVERSION` with `git show`, so the checkout's working tree does not matter.
-- [Pono](https://github.com/stanford-centaur/pono) on `PATH`, for the homepage's `wire formal` example.
+- [Pono](https://github.com/stanford-centaur/pono), Yosys, `nextpnr-ice40` and `icepack` on `PATH`, all from [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build): Pono for the `wire formal` examples, the others for the iCE40 flow in the docs.
 - `public/wire.wasm`, from `bun run wasm`. The playground page fails the build without it, or when it reports another version.
 
 A stable Wire release updates the site by itself. wire's release workflow sends this repository a `wire-release` event, and `.github/workflows/deploy.yml` builds the site against the new version. If the build passes, it commits the new version to `main` and deploys. A snippet whose output changed is rebuilt. If a snippet no longer ends as its page says (it fails where it should pass, or reports another error), the build fails, and the workflow opens a pull request with the new version instead. Fix the pages on its branch, and merging deploys the site.

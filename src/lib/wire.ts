@@ -189,3 +189,11 @@ export function listRelease(directory: string): string[] {
 		throw new Error(`cannot list ${directory} at v${version} in ${repo}: ${result.stderr.trim()}`);
 	return result.stdout.split('\n').filter(Boolean);
 }
+
+/** The version `command` prints, as `pattern`'s first group. Throws if the tool is missing or prints no match. */
+export function toolVersion(command: string, pattern: RegExp): string {
+	const result = spawnSync('sh', ['-c', `${command} 2>&1`], { encoding: 'utf8' });
+	const found = result.status === 0 ? result.stdout.match(pattern)?.[1] : undefined;
+	if (!found) throw new Error(`cannot read a version from \`${command}\`: ${result.stdout.trim() || result.error}`);
+	return found;
+}
