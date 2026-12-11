@@ -35,9 +35,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # All history, since the sitemap dates each page by its last commit.
       - uses: actions/checkout@v7
         with:
           path: site
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:

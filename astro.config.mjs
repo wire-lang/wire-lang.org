@@ -6,6 +6,7 @@ import starlight from '@astrojs/starlight';
 import { ExpressiveCodeTheme } from '@astrojs/starlight/expressive-code';
 import { defineConfig } from 'astro/config';
 import inlineCode from './src/lib/inline-code-plugin.ts';
+import { lastmod } from './src/lib/lastmod.ts';
 import { commands, stdModules } from './src/lib/reference.ts';
 import { darkTheme, lightTheme } from './src/lib/theme.ts';
 import wireGrammar from './src/lib/wire.tmLanguage.json' with { type: 'json' };
@@ -30,8 +31,8 @@ export default defineConfig({
 	// Inline code is coloured as Wire or Verilog where it reads as code.
 	markdown: { processor: satteri({ hastPlugins: [inlineCode] }) },
 	integrations: [
-		// Named here, Starlight leaves the sitemap to it.
-		sitemap(),
+		// Named here, Starlight leaves the sitemap to it. Each page's lastmod is when its content last changed.
+		sitemap({ serialize: (item) => ({ ...item, lastmod: lastmod(item.url)?.toISOString() }) }),
 		starlight({
 			// The suffix of every docs title. "Wire" alone is also a common word and a messenger.
 			title: 'Wire HDL',
