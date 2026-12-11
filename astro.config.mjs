@@ -33,7 +33,8 @@ export default defineConfig({
 		// Named here, Starlight leaves the sitemap to it.
 		sitemap(),
 		starlight({
-			title: 'Wire',
+			// The suffix of every docs title. "Wire" alone is also a common word and a messenger.
+			title: 'Wire HDL',
 			description: 'How to use Wire, the hardware description language that compiles to Verilog.',
 			favicon: '/favicon.svg',
 			// Starlight sets the other Open Graph tags. The image is public/og.png, made by scripts/og.ts.

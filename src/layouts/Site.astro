@@ -23,7 +23,8 @@ const description = (props.frontmatter?.description ?? props.description ?? '').
 const wide = props.frontmatter?.wide ?? props.wide ?? false;
 const full = props.full ?? false;
 const isHome = Astro.url.pathname === '/';
-const fullTitle = isHome ? `Wire: ${title}` : `${title} | Wire`;
+// "Wire" alone is also a common word and a messenger, so the other pages name it Wire HDL.
+const fullTitle = isHome ? `Wire: ${title}` : `${title} | Wire HDL`;
 const url = new URL(Astro.url.pathname, Astro.site);
 // Link previews: public/og.png, made by scripts/og.ts.
 const image = new URL('/og.png', Astro.site);
@@ -40,7 +41,7 @@ const image = new URL('/og.png', Astro.site);
 		<link rel="canonical" href={url} />
 		<link rel="sitemap" href="/sitemap-index.xml" />
 		<meta property="og:type" content="website" />
-		<meta property="og:site_name" content="Wire" />
+		<meta property="og:site_name" content="Wire HDL" />
 		<meta property="og:locale" content="en" />
 		<meta property="og:url" content={url} />
 		<meta property="og:title" content={fullTitle} />
