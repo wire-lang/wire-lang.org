@@ -1,5 +1,11 @@
 module Top(d: in u<8>) -> (y: out u<8>) {
     reg mode: bool;
     mode.next = mode;
-    y = if mode { d } else { 0 };
+    comb {
+        if mode {
+            y = d;
+        } else {
+            y = 0;
+        }
+    }
 }

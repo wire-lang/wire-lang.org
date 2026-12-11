@@ -210,6 +210,6 @@ This one is caught in simulation, not at compile time.
 
 <Snippet file="errors/xcond.wire" run="sim --cycles 2 --set d=5" error="PoisonObserved" />
 
-Wire has no X. An undefined value is poison, tracked bit by bit, and a decision that depends on one stops the simulation. Give `mode` a reset value, and the run is clean:
+Wire has no X. An undefined value is poison, tracked bit by bit, and an `if` or `match` statement that decides on one stops the simulation. An `if` or `match` expression works like Verilog's `?:` instead: `y = if mode { d } else { 0 };` makes `y` poison, which `wire sim` prints as `x`. Give `mode` a reset value, and the run is clean:
 
 <Snippet file="errors/xcond_fixed.wire" run="sim --cycles 2 --set d=5" />
