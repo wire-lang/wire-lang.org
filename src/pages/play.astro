@@ -5,8 +5,32 @@ import { version } from '../lib/wire';
 ---
 
 <Site title="Playground" description={`Run Wire ${version} in your browser: check, simulate, test, format and turn a design into Verilog.`} full>
-	<h1 class="sr-only">Playground</h1>
-	<Playground layout="fill" />
+	<h1 class="sr-only">Wire playground</h1>
+	<div class="window">
+		<Playground layout="fill" />
+	</div>
+	<!-- Below the window, so the editor still fills the first screen. It tells a reader, and a search engine, what the page is. -->
+	<section class="about">
+		<h2>About the playground</h2>
+		<p>
+			This is <code>wire</code> {version}, the same compiler as the release, built for WebAssembly and run in your browser.
+			There is nothing to install. <code>check</code> reports every error with its line, <code>sim</code> runs the
+			design cycle by cycle and draws the waveform, <code>test</code> runs the <code>#[test]</code> modules,{' '}
+			<code>verilog</code> shows the Verilog-2005 the design compiles to, and <code>fmt</code> rewrites the source in the
+			canonical layout.
+		</p>
+		<p>
+			The examples are a counter, a traffic light written as a state machine, and a counter with its test. Two fail on
+			purpose: <code>lost-carry.wire</code> drops the carry of a sum, and <code>clock-crossing.wire</code> samples a signal
+			in another clock domain with no synchronizer. Verilog accepts both. <a href="/errors/">What Wire rejects</a> has
+			fifteen like them.
+		</p>
+		<p>
+			To use Wire on your own designs, <a href="/docs/install/">install it</a> and take the{' '}
+			<a href="/docs/quickstart/">quickstart</a>. If you write Verilog today, start with{' '}
+			<a href="/docs/verilog/">Wire for Verilog users</a>.
+		</p>
+	</section>
 </Site>
 
 <style>
@@ -17,5 +41,23 @@ import { version } from '../lib/wire';
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+	/* The editor fills the window as it did without the section under it:
+	   the window less the header, 4rem, and main's padding, 2rem and 1.5rem. */
+	@media (min-width: 50.01rem) {
+		.window {
+			display: flex;
+			flex-direction: column;
+			min-height: calc(100svh - 7.5rem);
+		}
+	}
+	.about {
+		max-width: 52rem;
+		margin: 4rem auto 2rem;
+		color: var(--muted);
+	}
+	.about h2 {
+		margin-top: 0;
+		color: var(--fg);
 	}
 </style>
