@@ -214,9 +214,14 @@ const tools = [
 		padding-block: clamp(1.5rem, 5vh, 3.5rem) 2rem;
 		position: relative;
 	}
+	.hero__text {
+		container-type: inline-size;
+	}
+	/* The headline stays on one line: it is about 10.6em wide, so it shrinks with its column. */
 	.hero h1 {
-		font-size: clamp(2rem, 3.4vw, 2.9rem);
+		font-size: min(2.9rem, 100cqi / 10.8);
 		line-height: 1.08;
+		white-space: nowrap;
 		margin: 1rem 0 1.25rem;
 	}
 	.hero .lead {
