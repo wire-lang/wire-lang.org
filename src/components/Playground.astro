@@ -332,8 +332,14 @@ const actions = [
 		flex: 1 1 auto;
 		height: calc(var(--pane-h) - 2.5rem);
 	}
+	/* The homepage's output pane keeps one height, so a note about an example takes room from the output, not the page. */
+	.ide[data-layout='stack'] .ide__pane--out {
+		height: 16rem;
+	}
 	.ide[data-layout='stack'] .ide__out {
-		height: 13rem;
+		flex: 1;
+		height: auto;
+		min-height: 0;
 	}
 	.ide__views {
 		position: absolute;
@@ -444,6 +450,9 @@ const actions = [
 		}
 		.ide[data-layout='fill'] .editor {
 			min-height: 18rem;
+		}
+		.ide[data-layout='stack'] .ide__pane--out {
+			height: 19rem;
 		}
 		.ide__out {
 			height: 16rem;
