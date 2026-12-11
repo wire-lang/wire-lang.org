@@ -51,6 +51,7 @@ const image = new URL('/og.png', Astro.site);
 		<meta property="og:image:height" content="630" />
 		<meta property="og:image:alt" content="Wire HDL: type-checked RTL. A hardware description language that compiles to Verilog." />
 		<meta name="twitter:card" content="summary_large_image" />
+		<slot name="head" />
 		<script is:inline>
 			// The same setting Starlight's theme menu stores.
 			(() => {

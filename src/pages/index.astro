@@ -29,6 +29,38 @@ const tools = [
 	{ command: 'lsp', text: 'Type, width and clock domain on hover, go to definition, completion.' },
 ];
 
+// Structured data for search engines: the site, and Wire as a program you install.
+const site = Astro.site ?? Astro.url;
+const structured = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'WebSite',
+			'@id': new URL('/#website', site).href,
+			name: 'Wire',
+			alternateName: ['Wire HDL', 'wire-lang.org'],
+			url: new URL('/', site).href,
+		},
+		{
+			'@type': 'SoftwareApplication',
+			name: 'Wire',
+			alternateName: 'Wire HDL',
+			description:
+				'A hardware description language that compiles to Verilog. Widths, signedness, clock domains and drivers are part of every type.',
+			url: new URL('/', site).href,
+			applicationCategory: 'DeveloperApplication',
+			operatingSystem: 'macOS, Linux',
+			softwareVersion: version,
+			downloadUrl: new URL('/docs/install/', site).href,
+			releaseNotes: new URL('/docs/changelog/', site).href,
+			image: new URL('/og.png', site).href,
+			license: ['https://opensource.org/license/mit', 'https://www.apache.org/licenses/LICENSE-2.0'],
+			isAccessibleForFree: true,
+			offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+			sameAs: ['https://github.com/wire-lang/wire'],
+		},
+	],
+};
 ---
 
 <Site
@@ -36,6 +68,7 @@ const tools = [
 	description="Wire is a hardware description language that compiles to Verilog. Widths, signedness, clock domains and drivers are part of every type, so lost carries, latches, combinational loops and unsafe clock crossings are compile errors."
 	wide
 >
+	<script slot="head" type="application/ld+json" set:html={JSON.stringify(structured)} />
 	<section class="hero">
 		<div class="hero__text">
 			<h1><span class="hero__kicker">Wire HDL<span class="sr-only">:</span></span> Type-checked RTL</h1>
