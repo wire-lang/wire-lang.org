@@ -3,7 +3,7 @@ import { Code } from '@astrojs/starlight/components';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import InlineCode from '../../../../components/Code.astro';
 import { blocks } from '../../../../lib/markdown';
-import { preludeNames, stdModules } from '../../../../lib/reference';
+import { list, preludeNames, stdModules } from '../../../../lib/reference';
 import { version } from '../../../../lib/wire';
 
 export function getStaticPaths() {
@@ -14,10 +14,14 @@ const { module } = Astro.props;
 const prelude = new Set(preludeNames());
 const source = `https://github.com/wire-lang/wire/blob/v${version}/${module.file}`;
 const headings = module.items.map((item) => ({ depth: 2, slug: item.name, text: item.name }));
+// Names the items, since a search is often for one of them.
+const where = module.path === 'std' ? 'The root of the' : `${module.path} in the`;
+const its = module.items.length === 1 ? 'its declaration and doc comment' : 'their declarations and doc comments';
+const description = `${where} Wire ${version} standard library: ${list(module.items.map((item) => item.name))}, with ${its}.`;
 ---
 
 <StarlightPage
-	frontmatter={{ title: module.path, description: `The public items of ${module.path} in Wire ${version}.` }}
+	frontmatter={{ title: module.path, description }}
 	headings={headings}
 >
 	<p>

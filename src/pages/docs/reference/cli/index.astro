@@ -1,6 +1,6 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import { commandHelp, commands } from '../../../../lib/reference';
+import { commandHelp, commands, list } from '../../../../lib/reference';
 import { version } from '../../../../lib/wire';
 
 // Each command with the first line of its help.
@@ -8,7 +8,10 @@ const rows = commands.map((command) => ({ command, summary: commandHelp(command)
 ---
 
 <StarlightPage
-	frontmatter={{ title: 'Command line', description: `The commands of wire ${version}, with what each one does.` }}
+	frontmatter={{
+		title: 'Command line',
+		description: `The commands of wire ${version}, the Wire HDL compiler: ${list(commands)}.`,
+	}}
 >
 	<p>
 		<code>wire</code> is one executable. These are its commands in <code>wire {version}</code>. Each page has the

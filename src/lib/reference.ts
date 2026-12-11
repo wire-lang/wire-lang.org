@@ -126,3 +126,8 @@ export function parseItems(text: string): Item[] {
 	}
 	return items;
 }
+
+/** Joins names as prose: "a", "a and b", "a, b and c". */
+export function list(names: string[]): string {
+	return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
