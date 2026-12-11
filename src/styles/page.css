@@ -236,6 +236,19 @@ main.wide {
 	max-width: calc(var(--wrap) + 2 * var(--gutter));
 }
 
+main.full {
+	max-width: none;
+}
+
+@media (min-width: 50.01rem) {
+	main.full {
+		display: flex;
+		flex-direction: column;
+		min-height: calc(100svh - 4rem);
+		padding-bottom: 1.5rem;
+	}
+}
+
 /* Prose on a wide page keeps a readable measure. */
 .wide > p,
 .wide > ul {

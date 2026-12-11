@@ -4,12 +4,18 @@ import Site from '../layouts/Site.astro';
 import { version } from '../lib/wire';
 ---
 
-<Site title="Playground" description={`Run Wire ${version} in your browser: check, simulate, test, format and turn a design into Verilog.`} wide>
-	<h1>Playground</h1>
-	<p>
-		Wire {version}, compiled to WebAssembly, running in your browser. Your code stays on this page. <code
-			>wire formal</code
-		> and <code>wire test --verilator</code> need tools that do not run in a browser.
-	</p>
-	<Playground />
+<Site title="Playground" description={`Run Wire ${version} in your browser: check, simulate, test, format and turn a design into Verilog.`} full>
+	<h1 class="sr-only">Playground</h1>
+	<Playground layout="fill" />
 </Site>
+
+<style>
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>

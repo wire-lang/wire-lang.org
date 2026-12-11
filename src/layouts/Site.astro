@@ -12,6 +12,8 @@ interface Props {
 	title?: string;
 	description?: string;
 	wide?: boolean;
+	/** The whole window: as wide as it is, and at least as tall, for the playground. */
+	full?: boolean;
 }
 
 const props = Astro.props;
@@ -19,6 +21,7 @@ const props = Astro.props;
 const title = (props.frontmatter?.title ?? props.title ?? 'Wire').replaceAll('{version}', version);
 const description = (props.frontmatter?.description ?? props.description ?? '').replaceAll('{version}', version);
 const wide = props.frontmatter?.wide ?? props.wide ?? false;
+const full = props.full ?? false;
 const isHome = Astro.url.pathname === '/';
 ---
 
@@ -44,7 +47,7 @@ const isHome = Astro.url.pathname === '/';
 		<header>
 			<SiteNav />
 		</header>
-		<main class:list={{ wide }}>
+		<main class:list={{ wide, full }}>
 			<slot />
 		</main>
 		<footer class="site-footer">
