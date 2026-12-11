@@ -1,8 +1,9 @@
 ---
 // The install command, with a tab for each way to install and a copy button.
 const ways = [
-	{ label: 'curl', command: 'curl -fsSL https://github.com/wire-lang/wire/releases/latest/download/install.sh | sh' },
 	{ label: 'brew', command: 'brew install wire-lang/tap/wire' },
+	{ label: 'mise', command: 'mise use -g packslip:wire-lang/wire' },
+	{ label: 'curl', command: 'curl -fsSL https://github.com/wire-lang/wire/releases/latest/download/install.sh | sh' },
 ];
 ---
 
