@@ -11,6 +11,7 @@ import { darkTheme, lightTheme } from './src/lib/theme.ts';
 import wireGrammar from './src/lib/wire.tmLanguage.json' with { type: 'json' };
 
 const REPO = 'https://github.com/wire-lang/wire';
+const SITE = process.env.SITE_ORIGIN || 'https://wire-lang.org';
 
 // A fully static build: `bun run build` writes plain files to dist/, served
 // at the root of the host. SITE_ORIGIN gives the address for the canonical
@@ -21,7 +22,7 @@ const REPO = 'https://github.com/wire-lang/wire';
 // are Starlight's, written in src/content/docs/docs/, and their reference
 // pages are generated in src/pages/docs/.
 export default defineConfig({
-	site: process.env.SITE_ORIGIN || 'https://wire-lang.org',
+	site: SITE,
 	output: 'static',
 	trailingSlash: 'always',
 	build: { format: 'directory', inlineStylesheets: 'always' },
@@ -35,6 +36,19 @@ export default defineConfig({
 			title: 'Wire',
 			description: 'How to use Wire, the hardware description language that compiles to Verilog.',
 			favicon: '/favicon.svg',
+			// Starlight sets the other Open Graph tags. The image is public/og.png, made by scripts/og.ts.
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('/og.png', SITE).href } },
+				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+				{
+					tag: 'meta',
+					attrs: {
+						property: 'og:image:alt',
+						content: 'Wire HDL: type-checked RTL. A hardware description language that compiles to Verilog.',
+					},
+				},
+			],
 			social: [{ icon: 'github', label: 'GitHub', href: REPO }],
 			editLink: { baseUrl: 'https://github.com/wire-lang/wire-lang.org/edit/main/' },
 			customCss: ['./src/styles/docs.css'],
