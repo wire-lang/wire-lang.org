@@ -38,6 +38,9 @@ const image = new URL('/og.png', Astro.site);
 		<title>{fullTitle}</title>
 		<meta name="description" content={description} />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)" />
 		<link rel="canonical" href={url} />
 		<link rel="sitemap" href="/sitemap-index.xml" />
 		<meta property="og:type" content="website" />

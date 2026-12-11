@@ -13,6 +13,7 @@ bun run preview      # serve dist/
 bun run check        # Biome, then the page checks (the build runs this first)
 bun run format       # apply Biome's formatting and safe fixes
 bun scripts/og.ts    # render public/og.png, the link preview image, with a real wire check run (needs Chrome)
+bun scripts/icon.ts  # render public/apple-touch-icon.png from the favicon
 ```
 
 [Biome](https://biomejs.dev) lints and formats the TypeScript, CSS, JSON and `.astro` files (`biome.json`). Its full support for `.astro` templates is on, so it sees what a template uses. It does not read MDX.

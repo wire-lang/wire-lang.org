@@ -38,8 +38,12 @@ export default defineConfig({
 			title: 'Wire HDL',
 			description: 'How to use Wire, the hardware description language that compiles to Verilog.',
 			favicon: '/favicon.svg',
-			// Starlight sets the other Open Graph tags. The image is public/og.png, made by scripts/og.ts.
 			head: [
+				// The icon iOS shows for a saved page, made by scripts/icon.ts, and the browser's colour for the page's chrome.
+				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', content: '#0a0a0b', media: '(prefers-color-scheme: dark)' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', content: '#fbfbfa', media: '(prefers-color-scheme: light)' } },
+				// Starlight sets the other Open Graph tags. The image is public/og.png, made by scripts/og.ts.
 				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('/og.png', SITE).href } },
 				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
 				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
