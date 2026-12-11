@@ -1,7 +1,7 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { blocks, inline } from '../../lib/markdown';
-import { fromRelease, version } from '../../lib/wire';
+import { fromRelease } from '../../lib/wire';
 
 // CHANGELOG.md: a `## [vX](compare-url) (date)` heading per release, `###` sections, `*` items.
 const text = fromRelease('CHANGELOG.md');
@@ -18,14 +18,30 @@ const releases = text
 			.slice(1)
 			.map((group) => {
 				const [title, ...body] = group.split('\n');
-				return { title, html: blocks(body.join('\n')) };
+				// Each item as plain text, without its scope, such as `elab: `, or its backticks.
+				const items = body
+					.filter((line) => line.startsWith('* '))
+					.map((line) => line.slice(2).replace(/^[\w-]+: /, '').replace(/`/g, ''));
+				return { title, html: blocks(body.join('\n')), items };
 			});
 		return { version: match[1], url: match[2], date: match[3], groups };
 	});
 const headings = releases.map((release) => ({ depth: 2, slug: release.version, text: release.version }));
+
+// The description names the range and the latest release's changes, as many as fit in a search result.
+const [latest] = releases;
+const first = releases[releases.length - 1];
+const changes = latest.groups.flatMap((group) => group.items);
+const range = `Every Wire release from ${first.version} to ${latest.version}, with its features, fixes and breaking changes.`;
+const fitting: string[] = [];
+for (const change of changes) {
+	if (`${range} ${latest.version}, ${latest.date}: ${[...fitting, change].join('; ')}.`.length > 155) break;
+	fitting.push(change);
+}
+const description = fitting.length > 0 ? `${range} ${latest.version}, ${latest.date}: ${fitting.join('; ')}.` : range;
 ---
 
-<StarlightPage frontmatter={{ title: 'Changelog', description: `Every Wire release up to ${version}, with its changes.` }} headings={headings}>
+<StarlightPage frontmatter={{ title: 'Changelog', description }} headings={headings}>
 	{
 		releases.map((release) => (
 			<section>
