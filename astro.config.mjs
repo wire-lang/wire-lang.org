@@ -50,6 +50,8 @@ export default defineConfig({
 					},
 				},
 			],
+			// Ends each docs page's og:title in "Wire HDL", like its <title>.
+			routeMiddleware: './src/routeData.ts',
 			social: [{ icon: 'github', label: 'GitHub', href: REPO }],
 			editLink: { baseUrl: 'https://github.com/wire-lang/wire-lang.org/edit/main/' },
 			customCss: ['./src/styles/docs.css'],
