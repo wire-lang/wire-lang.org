@@ -23,7 +23,7 @@ bun run format       # apply Biome's formatting and safe fixes
 - [Pono](https://github.com/stanford-centaur/pono), Yosys, `nextpnr-ice40` and `icepack` on `PATH`, all from [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build): Pono for the `wire formal` examples, the others for the iCE40 flow in the docs.
 - `public/wire.wasm`, from `bun run wasm`. The playground page fails the build without it, or when it reports another version.
 
-A stable Wire release updates the site by itself. wire's release workflow sends this repository a `wire-release` event, and `.github/workflows/deploy.yml` builds the site against the new version. If the build passes, it commits the new version to `main` and deploys. A snippet whose output changed is rebuilt. If a snippet no longer ends as its page says (it fails where it should pass, or reports another error), the build fails, and the workflow opens a pull request with the new version instead. Fix the pages on its branch, and merging deploys the site.
+A stable Wire release updates the site by itself. wire's release workflow sends this repository a `wire-release` event, and `.github/workflows/deploy.yml` builds the site against the new version. If the build passes, it commits the new version to `main` and deploys. A snippet whose output changed is rebuilt. If a snippet no longer ends as its page says (it fails where it should pass, or reports another error), the build fails and the site stays on the version it has. Fix the pages, set the version in `package.json` and push.
 
 By hand: `bun scripts/set-wire-version.ts X.Y.Z`, then `bun run wasm`, then build.
 

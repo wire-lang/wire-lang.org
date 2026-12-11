@@ -7,9 +7,8 @@
 #
 # wire's release workflow sends a wire-release event for every stable release.
 # That run builds the site against the new version. If the build passes, it
-# commits the new version to main and deploys. If it fails, it opens a pull
-# request with the new version instead, so the pages that no longer match can
-# be fixed on its branch.
+# commits the new version to main and deploys. If it fails, the run fails and
+# the site stays on the version it has.
 
 name: deploy
 
@@ -35,7 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -146,26 +144,6 @@ jobs:
           fi
           git commit -m "chore: document wire $VERSION"
           git push origin HEAD:main
-
-      - name: Open a pull request for the new wire version
-        if: failure() && github.event_name == 'repository_dispatch'
-        working-directory: site
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.wire.outputs.version }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          branch="wire-$VERSION"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$branch"
-          git add package.json
-          git commit -m "chore: document wire $VERSION"
-          git push --force origin "$branch"
-          if [[ -z "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]]; then
-            gh pr create --head "$branch" --title "chore: document wire $VERSION" \
-              --body "The site does not build against wire $VERSION: $RUN. Fix the pages on this branch, and merging deploys the site."
-          fi
 
       - uses: actions/configure-pages@v6
 
