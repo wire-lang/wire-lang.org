@@ -107,6 +107,22 @@ table {
 	font-size: 0.9375rem;
 }
 
+/* A table too wide for a phone scrolls on its own, and keeps its first column in view. */
+@media (max-width: 50rem) {
+	table {
+		display: block;
+		overflow-x: auto;
+	}
+	th:first-child,
+	td:first-child {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background: var(--bg);
+		padding-right: 1rem;
+	}
+}
+
 th {
 	font: 500 0.75rem / 1.4 var(--mono);
 	text-transform: uppercase;
@@ -212,6 +228,7 @@ header {
 main {
 	max-width: calc(52rem + 2 * var(--gutter));
 	margin: 0 auto;
+	overflow-wrap: break-word;
 	padding: 2rem var(--gutter) 5rem;
 }
 
