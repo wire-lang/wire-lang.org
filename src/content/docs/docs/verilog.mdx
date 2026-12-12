@@ -321,7 +321,7 @@ Without the synchronizer, the design does not compile:
 | SystemVerilog | Wire |
 | --- | --- |
 | `assert property (@(posedge clk) disable iff (rst) a);` | `assert a;` |
-| `req \|=> ack` | `assert !past(req) \|\| ack;` |
+| `req \|=> ack` | `assert !elapsed() \|\| !past(req) \|\| ack;` |
 | `$past(x, 2)` | `past::<2>(x)` |
 | `$rose(x)`, `$fell(x)`, `$stable(x)` | `rose(x)`, `fell(x)`, `stable(x)` |
 | `assume property (...)`, `cover property (...)` | `assume c;`, `cover c;` |
@@ -330,6 +330,7 @@ Without the synchronizer, the design does not compile:
 
 - An assertion is checked at every clock edge of its domain while the reset is deasserted.
 - There are no sequences. Write the condition with `past`.
+- `past` has no value at the first edge after reset, and an assertion whose condition is undefined there fails with `PoisonObserved`. `elapsed()` is false at that edge and true from then on, so `!elapsed() ||` keeps the check off it. `elapsed::<N>()` does the same for `past::<N>`.
 - `wire sim` and `wire test` check the assertions as they run. `wire formal` searches for an input sequence that breaks one.
 
 <div class="pair">
