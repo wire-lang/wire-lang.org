@@ -1,7 +1,7 @@
 use std::test::{expect, stimuli};
 
 /// What `debounce.v` does, for `wire sim`, `wire test` and `wire formal`.
-module DebounceModel<const CYCLES: uint>(pin: in bool) -> (level: out bool) {
+module DebounceModel<const CYCLES: uint>(pin: bool) -> (level: bool) {
     reg held: bool = false;
     reg stable: u<clog2(CYCLES + 1)> = 0;
     comb {
@@ -21,15 +21,13 @@ module DebounceModel<const CYCLES: uint>(pin: in bool) -> (level: out bool) {
 #[name("debounce")]
 #[params(CYCLES = CYCLES)]
 #[sim(DebounceModel::<CYCLES>)]
-extern module Debounce<const CYCLES: uint>(
-    clk: in clock,
-    rst: in reset,
-    #[name("in")] pin: in bool,
-) -> (#[name("out")] level: out bool);
+extern module Debounce<const CYCLES: uint>(clk: clock, rst: reset, #[name("in")] pin: bool) -> (
+    #[name("out")] level: bool,
+);
 
 /// Counts presses of a bouncing button.
 #[top]
-module Top(button: in bool) -> (presses: out u<8>) {
+module Top(button: bool) -> (presses: u<8>) {
     let clean = Debounce::<100_000>(pin: button);
     reg last: bool = false;
     reg count: u<8> = 0;

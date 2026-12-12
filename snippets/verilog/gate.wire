@@ -1,4 +1,4 @@
-module Gate(a: in u<8>, b: in u<8>, sel: in bool) -> (y: out u<8>) {
+module Gate(a: u<8>, b: u<8>, sel: bool) -> (y: u<8>) {
     let both = a & b;
     y = if sel { both } else { a | b };
 }

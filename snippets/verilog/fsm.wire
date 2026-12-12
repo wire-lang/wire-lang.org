@@ -4,7 +4,7 @@ enum State {
     Done,
 }
 
-module Fsm(start: in bool, done: in bool) -> (busy: out bool) {
+module Fsm(start: bool, done: bool) -> (busy: bool) {
     reg state: State = State::Idle;
     comb {
         match state {

@@ -18,7 +18,7 @@ This page maps the Verilog you write today to Wire, one construct at a time. Eve
 </div>
 </div>
 
-- Inputs come first, and outputs after `->`. A port is `name: direction type`. The direction may be left out: `in` in the first list, `out` in the second.
+- Inputs come first, and outputs after `->`. A port is `name: type`, and its list is its direction. No `input` or `output` is written.
 - `let` names a value, like a `wire` with an initializer.
 - `if` is an expression. It replaces `?:`.
 - A module body is a set of equations, and their order means nothing.

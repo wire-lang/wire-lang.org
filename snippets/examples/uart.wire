@@ -11,10 +11,7 @@ enum Phase {
 /// significant bit first. A bit lasts `DIV` clock cycles, and `DIV` is at
 /// least 2. The default is 115200 baud from a 100 MHz clock. `start` is
 /// ignored while `busy`.
-module UartTx<const DIV: uint = 868>(data: in u<8>, start: in bool) -> (
-    tx: out bool,
-    busy: out bool,
-) {
+module UartTx<const DIV: uint = 868>(data: u<8>, start: bool) -> (tx: bool, busy: bool) {
     reg phase: Phase = Phase::Idle;
     reg shift: u<8> = 0;
     reg sent: u<3> = 0;

@@ -1,4 +1,4 @@
-module Match(a: in u<4>, b: in u<4>) -> (count: out u<8>) {
+module Match(a: u<4>, b: u<4>) -> (count: u<8>) {
     reg hit: bool = false;
     hit.next = a == b;
 

@@ -1,4 +1,4 @@
-module Prio(req: in u<4>) -> (grant: out u<2>, valid: out bool) {
+module Prio(req: u<4>) -> (grant: u<2>, valid: bool) {
     grant = match req {
         0b???1 => 0,
         0b??10 => 1,

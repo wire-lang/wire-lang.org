@@ -1,4 +1,4 @@
-module Status(busy: in bool, fault: in bool) -> (led: out bool) {
+module Status(busy: bool, fault: bool) -> (led: bool) {
     led = busy;
     led = fault;
 }

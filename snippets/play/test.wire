@@ -1,5 +1,5 @@
 /// Counts up while `en`. `wrap` is high in the cycle the count rolls over.
-module Counter<const W: uint>(en: in bool) -> (count: out u<W>, wrap: out bool) {
+module Counter<const W: uint>(en: bool) -> (count: u<W>, wrap: bool) {
     reg c: u<W> = 0;
     c.next = if en { c +% 1 } else { c };
     count = c;
@@ -7,7 +7,7 @@ module Counter<const W: uint>(en: in bool) -> (count: out u<W>, wrap: out bool) 
 }
 
 #[top]
-module Top(en: in bool) -> (count: out u<4>, wrap: out bool) {
+module Top(en: bool) -> (count: u<4>, wrap: bool) {
     let counter = Counter::<4>(en: en);
     count = counter.count;
     wrap = counter.wrap;

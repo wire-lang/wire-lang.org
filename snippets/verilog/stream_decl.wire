@@ -4,6 +4,6 @@ pub interface Stream<T> {
     data: out T,
 }
 
-module Pass(src: in Stream<u<8>>) -> (dst: out Stream<u<8>>) {
+module Pass(src: Stream<u<8>>) -> (dst: Stream<u<8>>) {
     dst <> src;
 }

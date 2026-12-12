@@ -7,7 +7,7 @@ domain Fast {
 }
 
 /// Offers 0, 1, 2, ... in domain `D`.
-module Source<domain D>() -> (out: out Stream<u<8>>) @D {
+module Source<domain D>() -> (out: Stream<u<8>>) @D {
     reg n: u<8> = 0;
     out.valid = true;
     out.data = n;
@@ -15,7 +15,7 @@ module Source<domain D>() -> (out: out Stream<u<8>>) @D {
 }
 
 /// Takes every word in domain `D` and asserts that they arrive in order.
-module Sink<domain D>(src: in Stream<u<8>>) -> (got: out u<8>) @D {
+module Sink<domain D>(src: Stream<u<8>>) -> (got: u<8>) @D {
     reg n: u<8> = 0;
     src.ready = true;
     assert !src.valid || src.data == n, "the words arrive in order";

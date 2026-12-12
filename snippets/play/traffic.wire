@@ -2,7 +2,7 @@ enum Light { Red, Green, Yellow }
 
 /// A traffic light that moves on when `tick` is high.
 #[top]
-module Traffic(tick: in bool) -> (red: out bool, green: out bool, yellow: out bool) {
+module Traffic(tick: bool) -> (red: bool, green: bool, yellow: bool) {
     reg light: Light = Light::Red;
     light.next = if !tick {
         light

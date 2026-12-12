@@ -1,4 +1,4 @@
-module Ram(we: in bool, waddr: in u<8>, wdata: in u<8>, raddr: in u<8>) -> (rdata: out u<8>) {
+module Ram(we: bool, waddr: u<8>, wdata: u<8>, raddr: u<8>) -> (rdata: u<8>) {
     mem ram: [u<8>; 256];
     comb {
         if we {

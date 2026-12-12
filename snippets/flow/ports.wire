@@ -8,9 +8,8 @@ domain Pix {
 
 /// A running sum of signed samples, between two AXI-Stream ports.
 module Accumulate(
-    #[name(valid = "tvalid", ready = "tready", data = "tdata")] s_axis: in Stream<s<12>> @Pix,
-    #[name(valid = "tvalid", ready = "tready", data = "tdata")] m_axis: out Stream<s<16>> @Pix,
-) @Pix {
+    #[name(valid = "tvalid", ready = "tready", data = "tdata")] s_axis: Stream<s<12>> @Pix,
+) -> (#[name(valid = "tvalid", ready = "tready", data = "tdata")] m_axis: Stream<s<16>> @Pix) @Pix {
     #[name("sum_q")]
     reg sum: s<16> = 0;
     let next = sum + (s_axis.data as s<16>);

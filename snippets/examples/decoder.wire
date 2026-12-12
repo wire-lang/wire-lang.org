@@ -15,7 +15,7 @@ enum Instr {
 }
 
 /// Decodes a 16-bit word. Its top two bits select the form.
-module Decode(word: in u<16>) -> (instr: out Instr) {
+module Decode(word: u<16>) -> (instr: Instr) {
     instr = match word[15:14] {
         0 => Instr::Alu { op: Op::from_bits(word[13:12]), rd: word[11:9], rs: word[8:6] },
         1 => Instr::Load { rd: word[11:9], value: word[7:0] },

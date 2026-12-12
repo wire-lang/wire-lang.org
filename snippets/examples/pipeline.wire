@@ -10,7 +10,7 @@ pipeline scale(x: u<8>, gain: u<8>, offset: u<16>) -> u<17> latency 2 {
 }
 
 /// A module around `scale`, so the design has a top module.
-module Top(x: in u<8>, gain: in u<8>, offset: in u<16>) -> (y: out u<17>) {
+module Top(x: u<8>, gain: u<8>, offset: u<16>) -> (y: u<17>) {
     y = scale(x, gain, offset);
 }
 

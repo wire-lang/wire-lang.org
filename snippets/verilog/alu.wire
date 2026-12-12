@@ -5,7 +5,7 @@ enum Op {
     Or,
 }
 
-module Alu(op: in Op, a: in u<8>, b: in u<8>) -> (y: out u<8>, zero: out bool) {
+module Alu(op: Op, a: u<8>, b: u<8>) -> (y: u<8>, zero: bool) {
     y = match op {
         Op::Add => a +% b,
         Op::Sub => a -% b,

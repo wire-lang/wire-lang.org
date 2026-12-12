@@ -4,7 +4,7 @@ domain Fast {
     period_ps: 5_000,
 }
 
-module Top(button: in bool) -> (seen: out bool @Fast) {
+module Top(button: bool) -> (seen: bool @Fast) {
     reg pressed: bool = false;
     pressed.next = button;
     seen = std::cdc::Sync2(pressed);

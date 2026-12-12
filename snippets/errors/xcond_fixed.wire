@@ -1,4 +1,4 @@
-module Top(d: in u<8>) -> (y: out u<8>) {
+module Top(d: u<8>) -> (y: u<8>) {
     reg mode: bool = false;
     mode.next = mode;
     comb {

@@ -1,4 +1,4 @@
-module Pop(a: in u<8>) -> (count: out u<4>) {
+module Pop(a: u<8>) -> (count: u<4>) {
     comb {
         count = 0;
         for i in 0..8 {

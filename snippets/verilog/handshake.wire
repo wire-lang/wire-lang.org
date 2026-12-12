@@ -1,4 +1,4 @@
-module Handshake(req: in bool) -> (ack: out bool) {
+module Handshake(req: bool) -> (ack: bool) {
     reg r: bool = false;
     r.next = req;
     ack = r;

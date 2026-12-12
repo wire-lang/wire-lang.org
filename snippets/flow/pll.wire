@@ -5,20 +5,20 @@ domain Pix {
 }
 
 /// Says the PLL is locked from the start.
-module PllModel() -> (locked: out bool) {
+module PllModel() -> (locked: bool) {
     locked = true;
 }
 
 #[name("PLLE2_BASE")]
 #[params(CLKFBOUT_MULT = 10, CLKOUT0_DIVIDE = 40)]
 #[sim(PllModel)]
-extern module Pll(#[name("CLKIN1")] clk_in: in clock @Sys) -> (
-    #[name("CLKOUT0")] clk_out: out clock @Pix,
-    #[name("LOCKED")] locked: out bool,
+extern module Pll(#[name("CLKIN1")] clk_in: clock @Sys) -> (
+    #[name("CLKOUT0")] clk_out: clock @Pix,
+    #[name("LOCKED")] locked: bool,
 );
 
 #[top]
-module Top() -> (locked: out bool, frame: out u<8> @Pix) {
+module Top() -> (locked: bool, frame: u<8> @Pix) {
     let pll = Pll();
     locked = pll.locked;
 
