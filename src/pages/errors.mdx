@@ -14,7 +14,7 @@ Each entry below is a bug that is legal Verilog. For each one you get the Verilo
 
 The tools are Icarus Verilog 14.0 (devel, s20260301) and Verilator 5.055 (devel, v5.054-475), from the OSS CAD Suite of 2026-12-01. Icarus is run as `iverilog -Wall`, and Verilator as `verilator --lint-only -Wall`. Every behaviour stated for the Verilog comes from an Icarus simulation. Every Wire error is the output of <code>wire</code> {version}, run when this page was built.
 
-Verilator flags 7 of the 15 and Icarus flags 3. In Wire, 14 are compile errors and the last one stops the simulation. None of them depends on a lint run you have to remember, or on a warning you have to read.
+Verilator flags 7 of the 15 and Icarus flags 3. In Wire, 14 are compile errors, and the last one shows as `x` in simulation and stops it at the first check that reads it. None of them depends on a lint run you have to remember, or on a warning you have to read.
 
 Where a snippet shows only part of a file, the line numbers in the error are the file's.
 
@@ -34,7 +34,7 @@ Where a snippet shows only part of a file, the line numbers in the error are the
 | [A clock-domain crossing](#a-clock-domain-crossing) | silent | silent | `DomainMismatch` |
 | [An async reset driven by logic](#an-async-reset-driven-by-logic) | silent | silent | `ResetGlitch` |
 | [A pipeline with the wrong latency](#a-pipeline-with-the-wrong-latency) | silent | silent | `LatencyMismatch` |
-| [X in a condition](#x-in-a-condition) | silent, and the simulation takes the `else` | silent | `PoisonObserved`, in simulation |
+| [X in a condition](#x-in-a-condition) | silent, and the simulation takes the `else` | silent | `x` in simulation, and `PoisonObserved` at the first check that reads it |
 
 ## A sum that loses its carry
 
@@ -208,8 +208,14 @@ This one is caught in simulation, not at compile time.
 
 `mode` is never reset, so it is X. A Verilog `if` treats X as false: with `d = 5`, the simulation shows a clean `y = 0`. Hardware picks either branch.
 
-<Snippet file="errors/xcond.wire" run="sim --cycles 2 --set d=5" error="PoisonObserved" />
+<Snippet file="errors/xcond.wire" run="sim --cycles 2 --set d=5" />
 
-Wire has no X. An undefined value is poison, tracked bit by bit, and an `if` or `match` statement that decides on one stops the simulation. An `if` or `match` expression works like Verilog's `?:` instead: `y = if mode { d } else { 0 };` makes `y` poison, which `wire sim` prints as `x`. Give `mode` a reset value, and the run is clean:
+Wire has no X. An undefined value is poison, tracked bit by bit. An `if` or `match` that decides on poison makes everything it assigns poison, as Verilog's `?:` does, so `wire sim` prints `y=x` where Verilog showed a clean 0.
+
+Poison never passes a check. An `assert` or `assume` that reads it stops the run, and so does a memory write whose enable or address is poison:
+
+<Snippet file="errors/xcond_checked.wire" lines="11" run="sim --cycles 2 --set d=5" error="PoisonObserved" />
+
+Give `mode` a reset value, and the run is clean:
 
 <Snippet file="errors/xcond_fixed.wire" run="sim --cycles 2 --set d=5" />
