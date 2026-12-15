@@ -263,6 +263,10 @@ const actions = [
 		pointer-events: none;
 		scrollbar-width: none;
 	}
+	/* A browser sets code in its own monospace font, whose lines are not as tall as the textarea's. */
+	.editor__hl code {
+		font: inherit;
+	}
 	.editor textarea {
 		color: transparent;
 		caret-color: var(--fg);
